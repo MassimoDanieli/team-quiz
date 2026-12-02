@@ -12,6 +12,9 @@ data:
   # Behind an ingress, X-Forwarded-For is trustworthy — the per-IP login throttle
   # needs it to see the real client rather than the load balancer.
   TRUST_PROXY: "true"
+  # Proxies appending to X-Forwarded-For: 1 for the ALB alone, 2 if a CDN
+  # (e.g. Cloudflare with the orange cloud) sits in front of it.
+  TRUST_PROXY_HOPS: {{ .Values.app.trustProxyHops | default 1 | quote }}
   # HTTPS-forcing headers (HSTS + CSP upgrade-insecure-requests). On by default
   # for the ALB/TLS case. Set app.enableHttps=false for plain-HTTP testing.
   ENABLE_HTTPS: {{ .Values.app.enableHttps | default true | quote }}

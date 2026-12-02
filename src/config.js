@@ -23,6 +23,10 @@ module.exports = {
   // exposed directly with no proxy — otherwise a client could spoof the
   // header and bypass the per-IP login throttle entirely.
   TRUST_PROXY: process.env.TRUST_PROXY !== 'false',
+  // How many trusted proxies append to X-Forwarded-For in front of the app: 1 for
+  // Caddy, nginx or the ALB alone; 2 when a CDN (e.g. Cloudflare, orange cloud)
+  // sits in front of the ALB. The client is that many entries from the right.
+  TRUST_PROXY_HOPS: Math.max(1, parseInt(process.env.TRUST_PROXY_HOPS || '1', 10) || 1),
   // Emit HTTPS-forcing headers (HSTS + CSP upgrade-insecure-requests). Default on
   // for production behind a TLS proxy; set ENABLE_HTTPS=false for plain-HTTP
   // deployments such as a local k3d cluster, or the browser will force https://.

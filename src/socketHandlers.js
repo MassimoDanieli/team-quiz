@@ -5,7 +5,16 @@ const logger = require('./logger');
 const admins = require('./admins');
 const sessions = require('./sessions');
 const loginThrottle = require('./loginThrottle');
-const { clientIp } = require('./util');
+const { clientIp, safeEqual } = require('./util');
+
+// Wrong room passwords (player:join, spectator:join): 30 per IP in 5 minutes,
+// then 5 minutes off. Separate from, and more tolerant than, the admin login
+// throttle — a whole class often shares one public IP.
+const roomPasswordThrottle = loginThrottle.create({
+  windowMs: 5 * 60 * 1000,
+  maxAttempts: 30,
+  blockMs: 5 * 60 * 1000
+});
 
 // Wire Socket.IO events to per-room game engines (Tappa B: named admins + super-admin).
 //
@@ -55,6 +64,24 @@ function registerSocketHandlers(io, manager) {
     socket.emit('state', found.room.engine.publicState('host'));
   }
 
+  // The shared room password, when one is set: compared in constant time and
+  // throttled per IP, so it cannot be guessed at socket speed. Returns the
+  // reason to show, or null when the socket may go on.
+  function roomPasswordRefusal(socket, password) {
+    if (!config.SHARED_PASSWORD) return null;
+    const ip = clientIp(socket, config.TRUST_PROXY, config.TRUST_PROXY_HOPS);
+    if (roomPasswordThrottle.isBlocked(ip)) {
+      logger.warn({ id: socket.id, ip }, 'room password throttled');
+      return 'Too many attempts. Try again later.';
+    }
+    if (!safeEqual(password === undefined ? '' : password, config.SHARED_PASSWORD)) {
+      roomPasswordThrottle.recordFailure(ip);
+      return 'Wrong password';
+    }
+    roomPasswordThrottle.recordSuccess(ip);
+    return null;
+  }
+
   io.on('connection', (socket) => {
     socket.data.role = null; // 'super' | 'admin' | 'player'
     socket.data.code = null;
@@ -99,7 +126,7 @@ function registerSocketHandlers(io, manager) {
 
     // ================= SUPER-ADMIN =================
     socket.on('super:login', ({ username, password } = {}) => {
-      const ip = clientIp(socket, config.TRUST_PROXY);
+      const ip = clientIp(socket, config.TRUST_PROXY, config.TRUST_PROXY_HOPS);
       if (loginThrottle.isBlocked(ip)) {
         logger.warn({ id: socket.id, ip }, 'super-admin login throttled');
         socket.emit('superAuthError', { reason: 'Too many attempts. Try again later.' });
@@ -177,7 +204,7 @@ function registerSocketHandlers(io, manager) {
     // ================= ADMIN (host) =================
     // Login resolves the admin's room: resume the existing one, or open a new one.
     socket.on('admin:login', ({ username, password } = {}) => {
-      const ip = clientIp(socket, config.TRUST_PROXY);
+      const ip = clientIp(socket, config.TRUST_PROXY, config.TRUST_PROXY_HOPS);
       if (loginThrottle.isBlocked(ip)) {
         logger.warn({ id: socket.id, ip }, 'admin login throttled');
         socket.emit('adminAuthError', { reason: 'Too many attempts. Try again later.' });
@@ -274,8 +301,9 @@ function registerSocketHandlers(io, manager) {
 
     // ================= PLAYER =================
     socket.on('player:join', ({ playerId, name, password, code } = {}) => {
-      if (config.SHARED_PASSWORD && password !== config.SHARED_PASSWORD) {
-        socket.emit('joinError', { reason: 'Wrong password' });
+      const refused = roomPasswordRefusal(socket, password);
+      if (refused) {
+        socket.emit('joinError', { reason: refused });
         return;
       }
       if (!playerId || typeof playerId !== 'string' || playerId.length > 100) {
@@ -313,8 +341,9 @@ function registerSocketHandlers(io, manager) {
     // not in the roster, cannot vote, and sees the player view of the state
     // (so the correct answer stays hidden until reveal, same as players).
     socket.on('spectator:join', ({ code, password } = {}) => {
-      if (config.SHARED_PASSWORD && password !== config.SHARED_PASSWORD) {
-        socket.emit('spectateError', { reason: 'Wrong password' });
+      const refused = roomPasswordRefusal(socket, password);
+      if (refused) {
+        socket.emit('spectateError', { reason: refused });
         return;
       }
       const c = String(code || '').trim();

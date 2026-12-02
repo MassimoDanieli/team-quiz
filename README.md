@@ -44,6 +44,8 @@ Environment variables:
 | `QUESTIONS_DIR`        | `./questions`        | Directory of question-set files                                                                                     |
 | `MAX_PLAYERS`          | `200`                | Cap on distinct players held in memory                                                                              |
 | `LOG_LEVEL`            | `info`               | Pino log level (`debug`, `info`, `warn`, …)                                                                         |
+| `TRUST_PROXY`          | `true`               | Read the client IP from `X-Forwarded-For` (login throttling). Set `false` only if no proxy sits in front.           |
+| `TRUST_PROXY_HOPS`     | `1`                  | Proxies that append to `X-Forwarded-For`: 1 for Caddy, nginx or the ALB; 2 with a CDN (Cloudflare) before the ALB. |
 
 ## Production hardening
 
@@ -299,6 +301,7 @@ natural next step; Postgres only if you go multi-instance.
 
 ## Changelog (recent)
 
+- **v1.13.2** — security fixes from a code review. **Login throttling behind the ALB:** the client IP was read from `X-Real-IP` first, which the ALB passes through from the client, so a new spoofed value per attempt escaped the 8-failure block on admin and super-admin logins. The IP is now the last `X-Forwarded-For` entry, the one appended by our own proxy (`TRUST_PROXY_HOPS`, default 1; 2 with a CDN in front); Caddy and nginx deployments behave as before. **Room password:** `player:join` and `spectator:join` compare it in constant time and throttle wrong guesses per IP (30 in 5 minutes, on a separate counter so a class behind one NAT cannot lock the host out). **Dependencies:** `engine.io` 6.6.13 and `ws` 8.23.1 (GHSA-v775-f652-7rv6, GHSA-37g9-w4hg-h9qr: denial of service of the Socket.IO server), `cross-spawn` (dev). Tests for all of it (`test/util.test.js`, two new suites in `test/game.test.js`).
 - **v1.13.1** — dependency patch bumps closing three advisories, all transitive and none requiring a code change: `socket.io-parser` 4.2.6→4.2.7 (GHSA-2m8v-j782-fhvr, zero-attachment memory exhaustion — the one that mattered, since the app is a public Socket.IO endpoint), `body-parser` 1.20.5→1.20.6, and `brace-expansion` 1.1.17→1.1.18 (dev-only, via ESLint). Lockfile only; `npm audit` now reports clean.
 - **v1.13.0** — the host can set the target score per room: "Questions to win (1-20)" in the host controls, next to the timer. `WIN_SCORE` still supplies the default (now clamped into range at construction), but each room can override it. The target is locked once the match is under way — lowering it mid-match would hand out a retroactive win, and raising it with a team one point from the line is equally unfair — and unlocks again on "New match".
 - **v1.12.0** — optional Redis backend for the state that must be shared between replicas (admin accounts, question history), behind the same synchronous interface; the file backend remains the default and single-node behaviour is unchanged. Includes the Socket.IO Redis adapter, an optional `redis` Compose profile, automatic seeding from `admins.json`, and [docs/scaling.md](docs/scaling.md) explaining why sticky sessions were _not_ the answer.
