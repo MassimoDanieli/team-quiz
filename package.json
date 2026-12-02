@@ -1,6 +1,6 @@
 {
   "name": "team-quiz",
-  "version": "1.13.1",
+  "version": "1.13.2",
   "description": "Real-time two-team quiz game for early-talent sessions",
   "main": "server.js",
   "type": "commonjs",

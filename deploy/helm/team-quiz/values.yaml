@@ -46,6 +46,9 @@ app:
   timerSeconds: 60
   maxPlayers: 200
   logLevel: info
+  # Proxies appending to X-Forwarded-For in front of the app (login throttling
+  # key): 1 for the ALB alone, 2 if a CDN such as Cloudflare is proxying too.
+  trustProxyHops: 1
 
   # Optional shared join password for players. Empty = no password.
   sharedPassword: ""

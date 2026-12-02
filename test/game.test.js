@@ -78,8 +78,8 @@ async function startServer(env = {}) {
   };
 }
 
-function connect(url) {
-  const sock = io(url, { forceNew: true, transports: ['websocket'] });
+function connect(url, extraHeaders) {
+  const sock = io(url, { forceNew: true, transports: ['websocket'], extraHeaders });
   const st = { cur: null, code: null };
   sock.on('state', (s) => {
     st.cur = s;
@@ -626,6 +626,100 @@ describe('spectator password gate (v1.10.0)', () => {
     await sleep(300);
     assert.ok(spectating, 'correct password admits the spectator');
     ok.sock.close();
+    host.sock.close();
+  });
+});
+
+describe('login throttling behind a load balancer (v1.13.2)', () => {
+  let server;
+  before(async () => {
+    server = await startServer();
+  });
+  after(() => server.stop());
+
+  // An ALB appends the real peer to X-Forwarded-For and passes everything else
+  // through: a client can send any X-Real-IP and any X-Forwarded-For prefix.
+  const viaAlb = () => {
+    const fake = () =>
+      Array.from({ length: 4 }, () => Math.floor(Math.random() * 250) + 1).join('.');
+    return { 'x-real-ip': fake(), 'x-forwarded-for': fake() + ', 203.0.113.50' };
+  };
+
+  test('a new spoofed X-Real-IP per attempt does not escape the block', async () => {
+    for (let i = 0; i < 8; i++) {
+      const s = connect(server.url, viaAlb());
+      s.sock.emit('admin:login', { username: 'host', password: 'wrong' });
+      await sleep(120);
+      s.sock.close();
+    }
+    const s = connect(server.url, viaAlb());
+    let ok = false,
+      err = null;
+    s.sock.on('adminAuthOk', () => (ok = true));
+    s.sock.on('adminAuthError', (e) => (err = e));
+    s.sock.emit('admin:login', { username: 'host', password: 'hostpass1' });
+    await sleep(300);
+    assert.strictEqual(ok, false);
+    assert.ok(err && /too many attempts/i.test(err.reason || ''), 'still blocked');
+    s.sock.close();
+  });
+
+  test('another real client behind the same balancer is not affected', async () => {
+    const s = connect(server.url, { 'x-forwarded-for': '203.0.113.51' });
+    let ok = false;
+    s.sock.on('adminAuthOk', () => (ok = true));
+    s.sock.emit('admin:login', { username: 'host', password: 'hostpass1' });
+    await sleep(300);
+    assert.strictEqual(ok, true);
+    s.sock.close();
+  });
+});
+
+describe('room password throttling (v1.13.2)', () => {
+  let server;
+  before(async () => {
+    server = await startServer({ SHARED_PASSWORD: 'roompass' });
+  });
+  after(() => server.stop());
+
+  test('repeated wrong room passwords block the IP, but not the host login', async () => {
+    const host = connect(server.url);
+    host.sock.emit('admin:login', { username: 'host', password: 'hostpass1' });
+    const code = await waitCode(host.st);
+
+    // 30 wrong attempts from one IP, spread over sockets (each socket is rate limited).
+    for (let i = 0; i < 3; i++) {
+      const s = connect(server.url);
+      for (let j = 0; j < 10; j++) {
+        s.sock.emit('player:join', {
+          playerId: 'g-' + i + '-' + j,
+          name: 'Guess',
+          password: 'nope' + j,
+          code
+        });
+      }
+      await sleep(200);
+      s.sock.close();
+    }
+    const late = connect(server.url);
+    let err = null,
+      joined = false;
+    late.sock.on('joinError', (e) => (err = e));
+    late.sock.on('joined', () => (joined = true));
+    late.sock.emit('player:join', { playerId: 'late', name: 'Late', password: 'roompass', code });
+    await sleep(300);
+    assert.strictEqual(joined, false);
+    assert.ok(err && /too many attempts/i.test(err.reason || ''), 'room password throttled');
+    late.sock.close();
+
+    // The admin login throttle is separate: the host can still sign in from this IP.
+    const again = connect(server.url);
+    let ok = false;
+    again.sock.on('adminAuthOk', () => (ok = true));
+    again.sock.emit('admin:login', { username: 'host', password: 'hostpass1' });
+    await sleep(300);
+    assert.strictEqual(ok, true, 'host login unaffected');
+    again.sock.close();
     host.sock.close();
   });
 });
