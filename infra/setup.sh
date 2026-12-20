@@ -13,9 +13,9 @@ echo "==> Installing base packages"
 apt-get update -y
 apt-get install -y curl ca-certificates gnupg unzip nginx
 
-echo "==> Installing Node.js 20 LTS"
+echo "==> Installing Node.js 24 LTS"
 if ! command -v node >/dev/null 2>&1; then
-  curl -fsSL https://deb.nodesource.com/setup_20.x | bash -
+  curl -fsSL https://deb.nodesource.com/setup_24.x | bash -
   apt-get install -y nodejs
 fi
 
