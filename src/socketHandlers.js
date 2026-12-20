@@ -7,12 +7,13 @@ const sessions = require('./sessions');
 const loginThrottle = require('./loginThrottle');
 const { clientIp, safeEqual } = require('./util');
 
-// Wrong room passwords (player:join, spectator:join): 30 per IP in 5 minutes,
+// Wrong room passwords AND wrong room codes (player:join, spectator:join):
+// 30 per IP in 5 minutes,
 // then 5 minutes off. Separate from, and more tolerant than, the admin login
 // throttle — a whole class often shares one public IP.
 const roomPasswordThrottle = loginThrottle.create({
   windowMs: 5 * 60 * 1000,
-  maxAttempts: 30,
+  maxAttempts: Number(process.env.JOIN_MAX_FAILURES) || 30,
   blockMs: 5 * 60 * 1000
 });
 
@@ -67,19 +68,46 @@ function registerSocketHandlers(io, manager) {
   // The shared room password, when one is set: compared in constant time and
   // throttled per IP, so it cannot be guessed at socket speed. Returns the
   // reason to show, or null when the socket may go on.
+  // The block check runs even with no password set, because the same throttle
+  // also counts wrong room codes (see badRoomCode). A correct password does NOT
+  // clear the counter: anyone in the class knows it, and clearing would let
+  // them enumerate the 9,000 room codes by sending it with every guess.
   function roomPasswordRefusal(socket, password) {
-    if (!config.SHARED_PASSWORD) return null;
     const ip = clientIp(socket, config.TRUST_PROXY, config.TRUST_PROXY_HOPS);
     if (roomPasswordThrottle.isBlocked(ip)) {
-      logger.warn({ id: socket.id, ip }, 'room password throttled');
+      logger.warn({ id: socket.id, ip }, 'room join throttled');
       return 'Too many attempts. Try again later.';
     }
+    if (!config.SHARED_PASSWORD) return null;
     if (!safeEqual(password === undefined ? '' : password, config.SHARED_PASSWORD)) {
       roomPasswordThrottle.recordFailure(ip);
       return 'Wrong password';
     }
-    roomPasswordThrottle.recordSuccess(ip);
     return null;
+  }
+
+  // A join or spectate attempt with a code that matches no room.
+  function badRoomCode(socket) {
+    roomPasswordThrottle.recordFailure(
+      clientIp(socket, config.TRUST_PROXY, config.TRUST_PROXY_HOPS)
+    );
+  }
+
+  // Revoke every session of an admin and drop their live sockets out of the
+  // admin role. Used when the super-admin removes the account or resets its
+  // password: otherwise an old or stolen token keeps working for up to 12h.
+  function kickAdmin(username) {
+    sessions.revokeAllForAdmin(username);
+    for (const s of io.sockets.sockets.values()) {
+      if (s.data.role === 'admin' && s.data.admin === username) {
+        if (s.data.code) s.leave(`${s.data.code}:hosts`);
+        s.data.role = null;
+        s.data.admin = null;
+        s.data.code = null;
+        s.data.sessionToken = null;
+        s.emit('adminAuthError', { reason: 'Your session was ended, please sign in again' });
+      }
+    }
   }
 
   io.on('connection', (socket) => {
@@ -186,6 +214,7 @@ function registerSocketHandlers(io, manager) {
         const code = manager.removeByAdmin(username); // close their room, if any
         if (code) io.to(`${code}:players`).emit('roomClosed');
         const r = admins.remove(username);
+        kickAdmin(username);
         if (!r.ok) socket.emit('superError', { reason: r.error });
         else logger.info({ username, closedRoom: code || null }, 'admin removed');
       })
@@ -195,7 +224,10 @@ function registerSocketHandlers(io, manager) {
       asSuper(() => {
         const r = admins.setPassword(username, password);
         if (!r.ok) socket.emit('superError', { reason: r.error });
-        else logger.info({ username }, 'admin password reset by super');
+        else {
+          kickAdmin(username);
+          logger.info({ username }, 'admin password reset by super');
+        }
       })
     );
 
@@ -224,7 +256,8 @@ function registerSocketHandlers(io, manager) {
     // resend on reconnect.
     socket.on('admin:resume', ({ token } = {}) => {
       const s = sessions.verify(token);
-      if (!s || s.role !== 'admin') {
+      if (!s || s.role !== 'admin' || !admins.exists(s.username)) {
+        if (s) sessions.revoke(token);
         socket.emit('adminAuthError', { reason: 'Session expired, please sign in again' });
         return;
       }
@@ -313,6 +346,7 @@ function registerSocketHandlers(io, manager) {
       const c = String(code || '').trim();
       const room = manager.get(c);
       if (!room) {
+        badRoomCode(socket);
         socket.emit('joinError', { reason: 'No game with that code', badCode: true });
         return;
       }
@@ -349,6 +383,7 @@ function registerSocketHandlers(io, manager) {
       const c = String(code || '').trim();
       const room = manager.get(c);
       if (!room) {
+        badRoomCode(socket);
         socket.emit('spectateError', { reason: 'No game with that code', badCode: true });
         return;
       }

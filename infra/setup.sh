@@ -65,6 +65,7 @@ echo "==> Configuring nginx reverse proxy"
 cat > /etc/nginx/sites-available/team-quiz <<EOF
 server {
     listen 80;
+    server_tokens off;
     server_name ${DOMAIN};
 
     location / {
