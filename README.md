@@ -1,6 +1,6 @@
 # Team Quiz
 
-Real-time two-team quiz game for early-talent sessions (16 topic sets, 500+ questions).
+Real-time two-team quiz game for early-talent sessions (18 topic sets, 664 questions).
 Multiple hosts can run **concurrent games**: each host opens a room with a 4-digit code,
 players join by code, and every game is isolated. Players are drawn into two teams, then
 each team votes one answer per question. First to **3 points and ahead** wins; both teams
