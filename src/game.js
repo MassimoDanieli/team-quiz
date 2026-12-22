@@ -10,10 +10,10 @@ const { cleanName, validAnswer } = require('./validation');
 const WIN_SCORE_MIN = 1;
 const WIN_SCORE_MAX = 20;
 
+// Number.isInteger never coerces, so null, true, '8' and [4] all take the default.
 function clampWinScore(n) {
-  const v = Number(n);
-  if (!Number.isInteger(v)) return 3;
-  return Math.min(WIN_SCORE_MAX, Math.max(WIN_SCORE_MIN, v));
+  if (!Number.isInteger(n)) return 3;
+  return Math.min(WIN_SCORE_MAX, Math.max(WIN_SCORE_MIN, n));
 }
 
 // Encapsulates the whole game state machine.
@@ -230,12 +230,12 @@ class GameEngine {
   // Host-configurable target score, per room. Only settable before the match is
   // under way: lowering it mid-match would hand out a retroactive win, and
   // raising it while a team sits one point from the line is just as unfair.
+  // Only a real number is accepted: no coercion of true, '5' or [4] off the socket.
   setWinScore(score) {
-    const n = Number(score);
-    if (!Number.isInteger(n) || n < WIN_SCORE_MIN || n > WIN_SCORE_MAX) return false;
+    if (!Number.isInteger(score) || score < WIN_SCORE_MIN || score > WIN_SCORE_MAX) return false;
     const phase = this.game.phase;
     if (phase !== 'login' && phase !== 'ready') return false;
-    this.winScore = n;
+    this.winScore = score;
     return true;
   }
 

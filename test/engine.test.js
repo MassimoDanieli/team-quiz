@@ -43,6 +43,13 @@ function startTwoPlayerMatch(e) {
   return { teamA: e.game.players.a.team, teamB: e.game.players.b.team };
 }
 
+// One round: Alice's and Bob's teams answer right or wrong as asked.
+function playRound(e, aRight, bRight) {
+  const c = e.game.current.correct;
+  e.vote('a', aRight ? c : (c + 1) % 4);
+  e.vote('b', bRight ? c : (c + 1) % 4);
+}
+
 describe('GameEngine (unit)', () => {
   test('setWinScore: accepts a valid target before the match starts', () => {
     const e = newEngine();
@@ -100,6 +107,118 @@ describe('GameEngine (unit)', () => {
     assert.strictEqual(mk(0).winScore, 1);
     assert.strictEqual(mk(999).winScore, 20);
     assert.strictEqual(mk(NaN).winScore, 3);
+  });
+
+  test('constructor falls back to the default for a WIN_SCORE that is not a number', () => {
+    const { sets, order } = loadSets(QUESTIONS_DIR);
+    const mk = (winScore) =>
+      new GameEngine({ sets, order, store: fakeStore(), winScore, requiresPassword: false });
+    for (const bad of [undefined, null, true, '8', 2.5]) {
+      assert.strictEqual(mk(bad).winScore, 3, 'default for ' + JSON.stringify(bad));
+    }
+  });
+
+  test('setWinScore: both ends of the range are accepted', () => {
+    const e = newEngine();
+    assert.strictEqual(e.setWinScore(20), true);
+    assert.strictEqual(e.winScore, 20);
+    assert.strictEqual(e.setWinScore(1), true);
+    assert.strictEqual(e.winScore, 1);
+  });
+
+  test('setWinScore: only real numbers are accepted, no coercion', () => {
+    const e = newEngine();
+    const bad = [true, false, [4], '5', ' 7 ', '', {}, Infinity, -0.5];
+    const accepted = bad.filter((v) => e.setWinScore(v));
+    assert.deepStrictEqual(accepted, [], 'these should have been rejected');
+    assert.strictEqual(e.winScore, 3);
+  });
+
+  test('setWinScore: a rejected value keeps the previous custom target', () => {
+    const e = newEngine();
+    assert.strictEqual(e.setWinScore(7), true);
+    assert.strictEqual(e.setWinScore(0), false);
+    assert.strictEqual(e.setWinScore('x'), false);
+    assert.strictEqual(e.winScore, 7);
+  });
+
+  test('setWinScore: refused in reveal and gameover; the target survives resetMatch', () => {
+    const e = newEngine();
+    assert.strictEqual(e.setWinScore(2), true);
+    const { teamA } = startTwoPlayerMatch(e);
+    playRound(e, true, false);
+    assert.strictEqual(e.phase, 'reveal');
+    assert.strictEqual(e.setWinScore(5), false);
+    e.next();
+    playRound(e, true, false);
+    assert.strictEqual(e.phase, 'gameover');
+    assert.strictEqual(e.game.winner, teamA);
+    assert.strictEqual(e.setWinScore(5), false);
+    assert.strictEqual(e.winScore, 2);
+
+    e.resetMatch();
+    assert.strictEqual(e.winScore, 2, 'a new match keeps the room target');
+  });
+
+  test('custom target 2: 1-0 keeps playing, 2-0 wins', () => {
+    const e = newEngine();
+    e.setWinScore(2);
+    const { teamA } = startTwoPlayerMatch(e);
+    playRound(e, true, false);
+    assert.strictEqual(e.phase, 'reveal');
+    e.next();
+    playRound(e, true, false);
+    assert.strictEqual(e.phase, 'gameover');
+    assert.strictEqual(e.game.winner, teamA);
+  });
+
+  test('custom target 2: a 2-2 tie keeps playing, 3-2 wins for the other team', () => {
+    const e = newEngine();
+    e.setWinScore(2);
+    const { teamA, teamB } = startTwoPlayerMatch(e);
+    for (let i = 0; i < 2; i++) {
+      playRound(e, true, true);
+      assert.strictEqual(e.phase, 'reveal', 'a tie at the target keeps playing');
+      e.next();
+    }
+    playRound(e, false, true);
+    assert.strictEqual(e.phase, 'gameover');
+    assert.strictEqual(e.game.winner, teamB);
+    assert.strictEqual(e.game.teams[teamB].score, 3);
+    assert.strictEqual(e.game.teams[teamA].score, 2);
+  });
+
+  test('custom target 20: 19-0 keeps playing, the 20th point wins', () => {
+    const e = newEngine();
+    e.setWinScore(20);
+    const { teamA } = startTwoPlayerMatch(e);
+    for (let i = 0; i < 19; i++) {
+      playRound(e, true, false);
+      assert.strictEqual(e.phase, 'reveal');
+      e.next();
+    }
+    playRound(e, true, false);
+    assert.strictEqual(e.phase, 'gameover');
+    assert.strictEqual(e.game.winner, teamA);
+  });
+
+  test('a timeout reveal also checks the custom target', () => {
+    const e = newEngine();
+    e.setWinScore(1);
+    const { teamA } = startTwoPlayerMatch(e);
+    e.vote('a', e.game.current.correct); // the other team never votes
+    assert.strictEqual(e.checkTimeout(e.game.deadline + 1), true);
+    assert.strictEqual(e.phase, 'gameover');
+    assert.strictEqual(e.game.winner, teamA);
+  });
+
+  test('endMatch ignores the target: the leader wins short of it', () => {
+    const e = newEngine();
+    e.setWinScore(10);
+    const { teamA } = startTwoPlayerMatch(e);
+    playRound(e, true, false);
+    assert.ok(e.endMatch().ok);
+    assert.strictEqual(e.game.winner, teamA);
   });
 
   test('scoring: correct answer scores, wrong does not', () => {
