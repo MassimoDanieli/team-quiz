@@ -1,0 +1,77 @@
+/* Big screen, on top of play.css. The whole page is one 16:9 slide: every size
+   is a multiple of --u (1% of the slide's width), so a 1280x720 screen share
+   and a 1920x1080 projector show the same picture. --fit is set by
+   spectateapp.js: the largest text at which the content needs no scrolling.
+   Small or zoomed-in windows keep play.css's stacked, scrolling layout. */
+.code { font-variant-numeric: tabular-nums; letter-spacing: 0.08em; }
+.big .stage h2 { display: flex; align-items: center; gap: 0.5em; overflow-wrap: anywhere; }
+.big .stage .names { margin-bottom: 1rem; }
+.big .label { font-weight: 700; margin-top: 1rem; }
+.join-code { margin: 0.75rem 0; font-size: var(--a); }
+.join-code b { font-size: 1.6em; }
+.draw { display: grid; gap: 1.5rem; margin-top: 1.5rem; }
+.final-score { font-weight: 700; font-size: calc(var(--q) * 1.4); line-height: 1.2; font-variant-numeric: tabular-nums; }
+.steps { display: flex; flex-wrap: wrap; gap: 0.75em; margin-top: 1.25rem; }
+/* The box is always there, so nothing moves when it appears. */
+.clock b { display: inline-block; border: 0.1em solid transparent; border-radius: 0.3em; padding: 0 0.2em; line-height: 1.2; }
+.clock.soon b { border-color: var(--ink); background: var(--paper); }
+
+@media (min-width: 60rem) and (min-height: 30rem) {
+  .big { --u: min(1vw, 1.7778vh); --pad: calc(var(--u) * 3); height: 100vh; min-height: 0; display: flex; flex-direction: column; }
+  .big .bar { flex: none; font-size: calc(var(--u) * 1.8); line-height: 1.3; padding-block: calc(var(--u) * 0.7); column-gap: calc(var(--u) * 3); }
+  .big .bar-game { column-gap: calc(var(--u) * 2.5); }
+  .big .bar .code { font-size: 1.35em; line-height: 1; }
+  .big .bar-btn { font-size: calc(var(--u) * 1.5); }
+  .big .conn { flex: none; font-size: calc(var(--u) * 1.8); padding-block: calc(var(--u) * 0.5); }
+
+  .big .game { flex: 1; min-height: 0; grid-template: minmax(0, 1fr) / minmax(0, 1fr) calc(var(--u) * 21); gap: calc(var(--u) * 3); padding-block: calc(var(--u) * 1.5); }
+  .big .game[data-wide] { grid-template-columns: minmax(0, 1fr); }
+  .big .stage {
+    --s: calc(var(--u) * var(--fit, 1));
+    --q: calc(var(--s) * 4);
+    --a: calc(var(--s) * 2.5);
+    --body: calc(var(--s) * 1.8);
+    font-size: var(--body);
+    line-height: 1.4;
+    overflow: auto;
+    /* room for outlines at the edge of the scroll box */
+    margin: calc(var(--u) * -0.5);
+    padding: calc(var(--u) * 0.5);
+  }
+  .big .question { margin: 0 0 calc(var(--s) * 1.4); }
+  .big .question[data-done] { font-size: calc(var(--s) * 3); margin-bottom: calc(var(--s) * 1); }
+  .big .answers { gap: calc(var(--s) * 0.8); }
+  .big .answers.revealed { gap: calc(var(--s) * 0.6); }
+  .big .answers:not([data-short]) { grid-template-columns: minmax(0, 1fr); }
+  .big .answers[data-short] { grid-template-columns: 1fr 1fr; }
+  .big .answers.revealed .answer { font-size: calc(var(--s) * 2.2); padding-block: 0.3em; min-height: 0; }
+  .big .answers.revealed .answer.plain { font-size: calc(var(--s) * 1.9); }
+  .big .tags { flex: 0 1 auto; max-width: 100%; }
+  .big .tag { font-size: calc(var(--s) * 1.7); min-width: 0; overflow-wrap: anywhere; }
+  .big .result { font-size: calc(var(--s) * 2); line-height: 1.35; margin-top: calc(var(--s) * 1.2); padding: calc(var(--s) * 0.9) calc(var(--s) * 1.4); }
+  .big .result p { max-width: none; font-size: inherit; }
+  .big #why { max-width: none; margin-top: calc(var(--s) * 1.2); font-size: calc(var(--s) * 2); }
+
+  .big .join-code { font-size: calc(var(--s) * 3); margin: calc(var(--s) * 0.5) 0; }
+  .big .join-code b { font-size: calc(var(--s) * 8); line-height: 1.1; display: block; }
+  .big .label { margin-top: calc(var(--s) * 1.5); }
+  .big .stage .names { font-size: calc(var(--s) * 2); line-height: 1.3; gap: calc(var(--s) * 0.7); margin: calc(var(--s) * 0.8) 0 0; }
+  .big .draw { grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 3); margin: calc(var(--s) * 2) 0; }
+  .big .draw-team { border-top: 3px solid var(--ink); padding-top: calc(var(--s) * 1); min-width: 0; }
+  .big .draw h2 { font-size: calc(var(--s) * 2.8); }
+  .big .draw .chip-set { width: calc(var(--s) * 5); height: calc(var(--s) * 5); }
+  .big .draw .names { font-size: calc(var(--s) * 2.4); }
+  .big .final-score { font-size: calc(var(--s) * 7); }
+  .big .steps { margin-top: calc(var(--s) * 1.2); font-size: calc(var(--u) * 1.5); }
+
+  /* Long team names take room from the circles, never from the score or clock. */
+  .big .teams { font-size: calc(var(--u) * 1.8); line-height: 1.3; min-height: 0; display: flex; flex-direction: column; }
+  .big .teams > * { flex: none; }
+  .big .teams > .sets { display: block; flex: 0 1 auto; min-height: 0; margin-bottom: calc(var(--u) * 1); }
+  .big .team-list { display: block; }
+  .big .team-list li { gap: calc(var(--u) * 0.9); padding: calc(var(--u) * 0.7) 0; }
+  .big .chip-set { width: calc(var(--u) * 3); height: calc(var(--u) * 3); }
+  .big .teams .pts { font-size: calc(var(--u) * 3.6); line-height: 1; }
+  .big .time { display: block; padding-top: calc(var(--u) * 0.7); }
+  .big .clock b { font-size: calc(var(--u) * 3.6); line-height: 1.2; }
+}

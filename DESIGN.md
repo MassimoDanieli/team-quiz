@@ -62,7 +62,7 @@ components:
 
 Two teams are two sets. Each circle closes when its team commits, and the answer appears where they overlap. Everything else is quiet: flat colour, ink outlines, large schoolbook lettering and plenty of room to read and talk.
 
-This system covers the player screen (`public/play.css`). The host, big screen, admin, guide and technical pages still use the earlier look in `public/style.css` until they are moved over.
+This system covers the player screen (`public/play.css`) and the big screen (`public/spectate.css`, on top of it). The host, admin, guide and technical pages still use the earlier look in `public/style.css` until they are moved over.
 
 **Key Characteristics:**
 - The question is the largest thing on screen; score and time stay small.
@@ -112,6 +112,13 @@ Questions over 80 characters use 84% of the question size. After the reveal the 
 - Answers use one column. They go two by two only from 68.75rem and when all four are 40 characters or fewer.
 - The lock button, with the clock or time warning, stays pinned to the bottom of windows at least 17rem tall, including phones held sideways.
 
+### Big screen
+- The page is one slide that never scrolls. Every size is a multiple of `--u`, 1% of a 16:9 slide's width, so a 1280x720 share and a 1920x1080 projector show the same picture.
+- `--fit` scales the question side from 1.25 down to 0.5 and takes the largest size that fits. Name lists too long even at 0.5 end in "and 12 more".
+- The team column keeps a fixed size: names at 1.8u, score and clock at 3.6u. Long team names shrink the circles, never the score or clock.
+- Under 60rem wide or 30rem tall (small or zoomed-in windows) it stacks and scrolls like the player screen.
+- After the match the recap shows one question at a time, with buttons or the arrow keys.
+
 ## Elevation & Depth
 
 Flat. Depth comes from outlines and fills, never from shadows.
@@ -134,6 +141,8 @@ Solid ink with white text. Unavailable buttons lose their fill and get a dashed 
 
 ### Time warning
 For the last 10 seconds, only while the team hasn't locked: a white box with a 4px ink outline, a clock and the seconds left, next to the lock button. It comes with one soft note that follows the sound setting. It never flashes.
+
+On the big screen the same moment is quieter: the clock gets an outlined white box, with no sound.
 
 ### Inputs
 White, 2px ink outline, label above, hint below. Errors use a 4px dashed red border and a written message.
