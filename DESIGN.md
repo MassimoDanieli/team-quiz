@@ -110,7 +110,7 @@ Questions over 80 characters use 84% of the question size. After the reveal the 
 
 - Wide windows have two columns: the question side, and a 19.75rem team column (25rem on projectors). Narrow windows stack them in that order.
 - Answers use one column. They go two by two only from 68.75rem and when all four are 40 characters or fewer.
-- The lock button stays pinned to the bottom of windows at least 40rem tall.
+- The lock button, with the clock or time warning, stays pinned to the bottom of windows at least 17rem tall, including phones held sideways.
 
 ## Elevation & Depth
 
@@ -131,6 +131,9 @@ Circles carry identity: team sets, answer letters and lobby names. Blocks have g
 
 ### Buttons
 Solid ink with white text. Unavailable buttons lose their fill and get a dashed outline, and stay focusable.
+
+### Time warning
+For the last 10 seconds, only while the team hasn't locked: a white box with a 4px ink outline, a clock and the seconds left, next to the lock button. It comes with one soft note that follows the sound setting. It never flashes.
 
 ### Inputs
 White, 2px ink outline, label above, hint below. Errors use a 4px dashed red border and a written message.

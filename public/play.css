@@ -137,13 +137,31 @@ label.answer:has(:focus-visible) { outline: 4px solid var(--ink); outline-offset
 .answers.revealed .answer.plain { font-size: calc(var(--a) * 0.8); background: transparent; border-color: var(--rule); }
 
 .act { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.75rem; margin-top: 0.75rem; padding: 0.75rem 0; }
-/* The lock button stays in reach however long the question is. */
-@media (min-height: 40rem) {
+/* The lock button, clock and warning stay in reach however long the question
+   is, down to a phone held sideways. Below that (heavy zoom) they would cover
+   the question, so they scroll with it. */
+@media (min-height: 17rem) {
   html { scroll-padding-bottom: 11rem; }
   .act { position: sticky; bottom: 0; background: var(--ground); }
 }
 .act p { flex: 1 1 16rem; max-width: 34em; }
-.act p.urgent { font-weight: 700; }
+.act-time { font-weight: 700; font-size: var(--a); font-variant-numeric: tabular-nums; }
+.act .warn { display: flex; align-items: center; gap: 0.75rem; background: var(--paper); border: 4px solid var(--ink); border-radius: 0.75rem; padding: 0.5rem 1rem; line-height: 1.35; animation: warn-in 0.3s var(--ease); }
+.warn b { font-variant-numeric: tabular-nums; }
+.warn .icon { width: 1.75em; height: 1.75em; stroke-width: 2.5; }
+@keyframes warn-in { from { opacity: 0; transform: translateY(0.5rem); } }
+@media (min-width: 68.75rem) { .act-time { display: none; } }
+@media (max-width: 39.99rem) {
+  .act { column-gap: 1rem; }
+  .act .primary { padding-inline: 0.9em; }
+}
+@media (max-height: 39.99rem) and (min-width: 30rem) {
+  html { scroll-padding-bottom: 6rem; }
+  .act { flex-wrap: nowrap; gap: 0.875rem; padding: 0.5rem 0; }
+  .act .primary { flex: none; font-size: 1.125rem; padding: 0.5em 0.8em; }
+  .act p { flex-basis: 0; font-size: 1rem; line-height: 1.3; }
+  .act .warn { padding: 0.25rem 0.75rem; }
+}
 .result { background: var(--paper); border-radius: 0.75rem; padding: 1.25rem 1.5rem; margin-top: 1.5rem; }
 .verdict { font-weight: 700; font-size: var(--a); line-height: 1.3; }
 #why { max-width: 60em; margin-top: 0.25rem; font-size: calc(var(--body) * 1.1); }
@@ -206,7 +224,7 @@ label.answer:has(:focus-visible) { outline: 4px solid var(--ink); outline-offset
 .rwhy { max-width: 60em; }
 
 @media (prefers-reduced-motion: reduce) {
-  * { transition: none !important; }
+  * { transition: none !important; animation: none !important; }
 }
 @media (forced-colors: active) {
   label.answer:has(:checked), .answer.locked { outline: 4px solid Highlight; }

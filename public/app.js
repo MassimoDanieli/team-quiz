@@ -443,13 +443,23 @@ function renderAction(s, team, open) {
         : 'Lock in ' + KEYS[picked] + ' for the team'
   );
   const soon = open && !lockSent && secondsLeft() !== null && secondsLeft() <= 10;
-  $('actHint').classList.toggle('urgent', soon);
+  show('warn', soon);
+  show('actHint', !soon);
+  show('actTime', secondsLeft() !== null && !soon);
+  if (soon) {
+    const left = secondsLeft();
+    setText('warnTime', left + (left === 1 ? ' second left.' : ' seconds left.'));
+    setText(
+      'warnText',
+      picked !== null
+        ? 'Your pick only counts once it’s locked in.'
+        : 'Agree on an answer and lock it in.'
+    );
+    return;
+  }
   let hint;
   if (!team) hint = 'You are watching this round. You’ll get a team at the next draw.';
   else if (!open) hint = 'Locked in. Waiting for ' + s.teams[other(team)].name + '.';
-  else if (soon && picked !== null)
-    hint = 'Almost out of time. Your pick only counts once it’s locked in.';
-  else if (soon) hint = 'Almost out of time. Agree on an answer and lock it in.';
   else if (picked === null)
     hint = 'Talk it over first. One answer per team, and it can’t be changed.';
   else
@@ -553,14 +563,19 @@ function tick() {
   if (left === cdLast) return;
   const before = cdLast;
   cdLast = left;
-  setText('countdown', Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'));
+  const clock = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
+  setText('countdown', clock);
+  setText('actTime', clock);
   if (before === null || !prev || prev.phase !== 'question') return;
   const team = myTeam(prev);
   const open = !!team && !prev.votes[team];
   const passed = (n) => before > n && left <= n;
+  if (left <= 10) renderAction(prev, team, open);
   if (passed(10)) {
-    renderAction(prev, team, open);
-    announce('10 seconds left.' + (open ? ' ' + $('actHint').textContent : ''));
+    // The box and its sound are only for a team that still has to lock.
+    const warned = !$('warn').hidden;
+    if (warned) quizSound.soon();
+    announce('10 seconds left.' + (warned ? ' ' + $('warnText').textContent : ''));
   } else if (passed(30)) {
     announce('30 seconds left.');
   }
