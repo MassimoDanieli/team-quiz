@@ -2,18 +2,19 @@
 const socket = io();
 const KEYS = ['A', 'B', 'C', 'D'];
 
-// persistent identity so a refresh rejoins the same team
+// The id is the key to this player's place, so a reload or a dropped connection
+// gets the same team back. It lives in this tab only (sessionStorage) and is
+// deleted on leaving, so the next person on a shared computer cannot use it.
 function uuid() {
   if (crypto && crypto.randomUUID) return crypto.randomUUID();
   return 'p-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
 }
-let playerId = localStorage.getItem('quizPlayerId');
-if (!playerId) {
-  playerId = uuid();
-  localStorage.setItem('quizPlayerId', playerId);
-}
+let playerId = sessionStorage.getItem('quizPlayerId');
+// Older versions kept these for good.
+localStorage.removeItem('quizPlayerId');
+localStorage.removeItem('quizRoomCode');
 let myName = localStorage.getItem('quizPlayerName') || '';
-let myCode = localStorage.getItem('quizRoomCode') || '';
+let myCode = sessionStorage.getItem('quizRoomCode') || '';
 // a room code in the URL (?room=1234) wins and prefills the field
 const urlCode = new URLSearchParams(location.search).get('room');
 if (urlCode && /^\d{4}$/.test(urlCode)) myCode = urlCode;
@@ -83,7 +84,9 @@ $('joinForm').addEventListener('submit', (e) => {
   myCode = code;
   myPassword = $('pwInput').value;
   localStorage.setItem('quizPlayerName', name);
-  localStorage.setItem('quizRoomCode', code);
+  playerId = playerId || uuid();
+  sessionStorage.setItem('quizPlayerId', playerId);
+  sessionStorage.setItem('quizRoomCode', code);
   socket.emit('player:join', { playerId, name, password: myPassword, code });
 });
 
@@ -103,7 +106,20 @@ function showGame(on) {
   show('siteNav', !on);
 }
 
+// Give the place up: nothing left here can rejoin as this player.
+function forgetPlace() {
+  playerId = null;
+  myPublicId = null;
+  myCode = '';
+  myPassword = '';
+  $('pwInput').value = '';
+  $('codeInput').value = '';
+  sessionStorage.removeItem('quizPlayerId');
+  sessionStorage.removeItem('quizRoomCode');
+}
+
 function leaveGame(msg) {
+  askLeave(false);
   joined = false;
   prev = null;
   stopClock();
@@ -117,11 +133,11 @@ socket.on('connect', () => {
     socket.emit('player:join', { playerId, name: myName, password: myPassword, code: myCode });
     return;
   }
-  // auto-rejoin only if no password is required and we already have a name
+  // After a reload: rejoin only if this tab has a place, and no password is needed.
   fetch('/config')
     .then((r) => r.json())
     .then((c) => {
-      if (myName && myCode && !c.requiresPassword && !joined) {
+      if (playerId && myName && myCode && !c.requiresPassword && !joined) {
         socket.emit('player:join', { playerId, name: myName, code: myCode });
       }
     })
@@ -136,14 +152,45 @@ socket.on('disconnect', () => {
 });
 
 socket.on('joinError', ({ reason, badCode }) => {
-  if (badCode) localStorage.removeItem('quizRoomCode');
+  if (badCode) forgetPlace(); // that game is over; any other error keeps the place
   leaveGame(reason || 'Could not join.');
 });
 
 socket.on('roomClosed', () => {
-  localStorage.removeItem('quizRoomCode');
+  forgetPlace();
   leaveGame('The host closed this game.');
 });
+
+// Another tab joined with a copy of this tab's id and now holds the place.
+socket.on('replaced', () => {
+  forgetPlace();
+  leaveGame('You’re now playing in another tab.');
+});
+
+// ---- Leaving ---- a second press confirms, without covering the game.
+function askLeave(on) {
+  show('leaveAsk', on);
+  $('leaveBtn').setAttribute('aria-expanded', String(on));
+}
+$('leaveBtn').onclick = () => {
+  const on = $('leaveAsk').hidden;
+  askLeave(on);
+  if (on) $('stayBtn').focus();
+};
+$('stayBtn').onclick = () => {
+  askLeave(false);
+  $('leaveBtn').focus();
+};
+$('leaveAsk').addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') $('stayBtn').click();
+});
+$('leaveYes').onclick = () => {
+  if (socket.connected) socket.emit('player:leave');
+  forgetPlace();
+  leaveGame('');
+  announce('You left the game.');
+  $('codeInput').focus();
+};
 
 socket.on('joined', ({ publicId, name, code } = {}) => {
   if (!$('conn').hidden) {

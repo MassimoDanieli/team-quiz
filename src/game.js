@@ -108,6 +108,12 @@ class GameEngine {
     return true;
   }
 
+  // The player gave the place up: the id no longer brings the team back.
+  // A vote their team already locked stands.
+  leave(playerId) {
+    return !!this.game.players[playerId] && delete this.game.players[playerId];
+  }
+
   // ---- Host controls ----
   drawTeams() {
     const g = this.game;

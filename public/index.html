@@ -47,11 +47,17 @@
       <span>Game <span id="barCode"></span></span>
       <span class="bar-team" id="teamHeading"></span>
       <button type="button" class="bar-btn" id="soundToggle">Sound on</button>
+      <button type="button" class="bar-btn bar-leave" id="leaveBtn" aria-expanded="false" aria-controls="leaveAsk">Leave game</button>
     </div>
   </header>
 
   <!-- The only live region on the page: every real-time change is announced here. -->
   <div class="sr" id="live" role="status" aria-live="polite" aria-atomic="true"></div>
+  <div class="leave-ask" id="leaveAsk" role="group" aria-labelledby="leaveText" hidden>
+    <p id="leaveText">Leave this game? You’ll lose your place on the team.</p>
+    <button type="button" class="small-btn" id="stayBtn" aria-describedby="leaveText">Stay</button>
+    <button type="button" class="small-btn" id="leaveYes">Leave game</button>
+  </div>
   <p class="conn" id="conn" hidden>Connection lost. Reconnecting…</p>
 
   <!-- LOGIN -->

@@ -102,6 +102,27 @@ function registerSocketHandlers(io, manager) {
     return null;
   }
 
+  // Cut a socket loose from the player it was speaking for.
+  function detachPlayer(socket) {
+    socket.leave(`${socket.data.code}:players`);
+    socket.data.role = null;
+    socket.data.code = null;
+    socket.data.playerId = null;
+  }
+
+  // One socket per player. A duplicated tab copies the id, and a dropped
+  // connection can linger here after its replacement has joined: the newest
+  // socket wins, and the older one can no longer vote or, by closing, mark
+  // the player as gone.
+  function replaceOlderSockets(socket, code, playerId) {
+    for (const id of [...(io.sockets.adapter.rooms.get(`${code}:players`) || [])]) {
+      const s = io.sockets.sockets.get(id);
+      if (!s || s === socket || s.data.playerId !== playerId) continue;
+      detachPlayer(s);
+      s.emit('replaced');
+    }
+  }
+
   // A join or spectate attempt with a code that matches no room.
   function badRoomCode(socket) {
     roomPasswordThrottle.recordFailure(
@@ -371,6 +392,8 @@ function registerSocketHandlers(io, manager) {
         socket.emit('joinError', { reason: res.error });
         return;
       }
+      replaceOlderSockets(socket, c, playerId);
+      if (socket.data.role === 'player') detachPlayer(socket); // was in another game
       socket.data.role = 'player';
       socket.data.code = c;
       socket.data.playerId = playerId;
@@ -385,6 +408,14 @@ function registerSocketHandlers(io, manager) {
       if (room && room.engine.vote(socket.data.playerId, answer, question)) {
         broadcastRoom(socket.data.code);
       }
+    });
+
+    socket.on('player:leave', () => {
+      if (socket.data.role !== 'player') return;
+      const { code, playerId } = socket.data;
+      detachPlayer(socket);
+      const room = manager.get(code);
+      if (room && room.engine.leave(playerId)) broadcastRoom(code);
     });
 
     // ================= SPECTATOR (read-only big screen) =================

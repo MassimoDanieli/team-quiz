@@ -59,12 +59,24 @@ button { cursor: pointer; }
 .bar-team { margin-left: auto; }
 .bar-btn { background: transparent; border: 2px solid var(--rule); border-radius: 0.5rem; padding: 0.375rem 0.875rem; }
 .bar-btn:hover { border-color: var(--paper); }
+.bar-leave { border-color: transparent; padding-inline: 0; text-decoration: underline; text-underline-offset: 0.2em; }
+.leave-ask { background: var(--paper); border-bottom: 3px solid var(--ink); display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem 0.75rem; padding: 0.625rem var(--pad); font-size: 1.125rem; }
+.leave-ask p { font-weight: 700; margin-right: 0.5rem; }
+.small-btn { background: var(--paper); border: 2px solid var(--ink); border-radius: 0.5rem; padding: 0.375rem 0.875rem; }
+.small-btn:hover { background: var(--ground); }
 @media (max-width: 39.99rem) {
   .bar { column-gap: 1rem; }
-  .brand { flex: 1 0 calc(100% - 8.5rem); }
+  .bar::after { content: ''; order: 1; flex-basis: 100%; } /* buttons above, game and team below */
   .bar-game { display: contents; }
-  .bar-btn { order: 1; margin-left: auto; }
+  .bar-btn { order: 1; font-size: 1rem; padding: 0.25rem 0.625rem; }
+  #soundToggle { margin-left: auto; }
+  .bar-leave { padding-inline: 0; }
   .bar-game > span { order: 2; }
+}
+@media (max-width: 22.5rem) {
+  :root { --pad: 1rem; }
+  .bar { column-gap: 0.5rem; }
+  .bar-btn:not(.bar-leave) { padding-inline: 0.5rem; }
 }
 .conn { background: var(--paper); border-bottom: 3px dashed var(--wrong); color: var(--wrong); font-weight: 700; padding: 0.75rem var(--pad); }
 
