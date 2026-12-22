@@ -59,7 +59,7 @@ h2 { font-size: 1rem; font-weight: 600; margin-bottom: 12px; }
 }
 
 /* Scoreboard */
-.score { display:grid; grid-template-columns:1fr auto 1fr; gap:14px; align-items:pro; }
+.score { display:grid; grid-template-columns:1fr auto 1fr; gap:14px; align-items:stretch; }
 .score .team {
   text-align:center; padding:18px 14px; border-radius:6px;
   background:var(--canvas); border:1px solid var(--line); position:relative; overflow:hidden;

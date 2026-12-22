@@ -155,6 +155,8 @@ function render(s) {
 
   // Show the rules while waiting; hide once questions start.
   howtoPanel.style.display = s.phase === 'login' || s.phase === 'ready' ? 'block' : 'none';
+  document.getElementById('winTarget').textContent =
+    s.winScore + (s.winScore === 1 ? ' point' : ' points');
 
   if (s.phase === 'login') {
     lobbyPanel.style.display = 'block';
