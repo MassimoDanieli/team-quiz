@@ -248,8 +248,11 @@ class GameEngine {
     return true;
   }
 
-  vote(playerId, answer) {
+  // `question` (optional) is the question number the client was answering, so a
+  // vote delayed by the network cannot land on the following question.
+  vote(playerId, answer, question) {
     const g = this.game;
+    if (question !== undefined && question !== g.questionNumber) return false;
     const p = playerId && g.players[playerId];
     if (!p || !p.team) return false; // spectators / unassigned can't vote
     const team = p.team;
@@ -320,8 +323,15 @@ class GameEngine {
     return false;
   }
 
+  teamOf(playerId) {
+    const p = playerId && this.game.players[playerId];
+    return p ? p.team : null;
+  }
+
   // ---- State view ----
-  publicState(role) {
+  // `team` is the viewer's own team ('A' | 'B'), if any. It unlocks `ownVote`,
+  // the answer that team locked; everyone else only learns that it voted.
+  publicState(role, team = null) {
     const g = this.game;
     const players = this.connectedPlayers().map((p) => ({
       id: p.publicId,
@@ -336,6 +346,7 @@ class GameEngine {
       },
       players,
       votes: { A: g.votes.A !== null, B: g.votes.B !== null },
+      ownVote: team === 'A' || team === 'B' ? g.votes[team] : null,
       winner: g.winner,
       questionNumber: g.questionNumber,
       winScore: this.winScore,

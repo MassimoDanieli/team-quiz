@@ -18,272 +18,550 @@ let myCode = localStorage.getItem('quizRoomCode') || '';
 const urlCode = new URLSearchParams(location.search).get('room');
 if (urlCode && /^\d{4}$/.test(urlCode)) myCode = urlCode;
 
+let myPassword = ''; // kept in memory only, so a dropped connection can rejoin
+
 let joined = false;
 let myPublicId = null;
-let myVote = null;
-let currentQNum = -1;
-let lastPhase = null;
+let prev = null; // last rendered state, to work out what changed
+let picked = null; // private selection, never sent before the lock
+let lockSent = false;
+let answersDrawn = '';
 
-// Sound: unlock on first gesture; toggle in the topbar.
-quizSound.arm();
-const soundBtn = document.getElementById('soundToggle');
-soundBtn.onclick = () => {
-  quizSound.enabled = !quizSound.enabled;
-  soundBtn.textContent = quizSound.enabled ? '🔊' : '🔇';
+const $ = (id) => document.getElementById(id);
+const show = (id, on) => {
+  $(id).hidden = !on;
+};
+const setText = (id, text) => {
+  const el = typeof id === 'string' ? $(id) : id;
+  if (el.textContent !== text) el.textContent = text;
 };
 
-// password field visibility
+// ---- Announcements ----
+// Messages raised in the same moment are read as one, in order.
+let pending = [];
+function announce(msg) {
+  if (!msg) return;
+  pending.push(msg);
+  if (pending.length > 1) return;
+  $('live').textContent = '';
+  setTimeout(() => {
+    $('live').textContent = pending.join(' ');
+    pending = [];
+  }, 100);
+}
+
+// ---- Sound ----
+quizSound.arm();
+$('soundToggle').onclick = () => {
+  quizSound.enabled = !quizSound.enabled;
+  setText('soundToggle', quizSound.enabled ? 'Sound on' : 'Sound off');
+};
+
+// ---- Joining ----
 fetch('/config')
   .then((r) => r.json())
-  .then((c) => {
-    if (c.requiresPassword) document.getElementById('pwWrap').style.display = 'block';
-  })
+  .then((c) => show('pwWrap', c.requiresPassword))
   .catch(() => {});
 
-document.getElementById('nameInput').value = myName;
-document.getElementById('codeInput').value = myCode;
+$('nameInput').value = myName;
+$('codeInput').value = myCode;
 
-function doJoin() {
-  const name = document.getElementById('nameInput').value.trim();
-  const password = document.getElementById('pwInput').value;
-  const code = document.getElementById('codeInput').value.trim();
+$('joinForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const name = $('nameInput').value.trim();
+  const code = $('codeInput').value.trim();
   if (!/^\d{4}$/.test(code)) {
-    showLoginError('Enter the 4-digit game code from your host.');
+    showLoginError('Enter the 4-digit game code from your host.', 'codeInput');
     return;
   }
   if (!name) {
-    showLoginError('Please enter a name.');
+    showLoginError('Please enter a name.', 'nameInput');
     return;
   }
+  showLoginError('');
   myName = name;
   myCode = code;
+  myPassword = $('pwInput').value;
   localStorage.setItem('quizPlayerName', name);
   localStorage.setItem('quizRoomCode', code);
-  socket.emit('player:join', { playerId, name, password, code });
-}
-function showLoginError(msg) {
-  document.getElementById('loginError').textContent = msg;
+  socket.emit('player:join', { playerId, name, password: myPassword, code });
+});
+
+function showLoginError(msg, field) {
+  $('loginError').textContent = msg;
+  ['codeInput', 'nameInput', 'pwInput'].forEach((id) => {
+    if (id === field) $(id).setAttribute('aria-invalid', 'true');
+    else $(id).removeAttribute('aria-invalid');
+  });
+  if (field) $(field).focus();
 }
 
-document.getElementById('joinBtn').onclick = doJoin;
-document.getElementById('nameInput').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') doJoin();
-});
-document.getElementById('pwInput').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') doJoin();
-});
-document.getElementById('codeInput').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') doJoin();
-});
+function showGame(on) {
+  show('gameScreen', on);
+  show('barGame', on);
+  show('loginScreen', !on);
+  show('siteNav', !on);
+}
+
+function leaveGame(msg) {
+  joined = false;
+  prev = null;
+  stopClock();
+  show('conn', false);
+  showGame(false);
+  showLoginError(msg);
+}
 
 socket.on('connect', () => {
+  if (joined) {
+    socket.emit('player:join', { playerId, name: myName, password: myPassword, code: myCode });
+    return;
+  }
   // auto-rejoin only if no password is required and we already have a name
   fetch('/config')
     .then((r) => r.json())
     .then((c) => {
-      if (myName && myCode && !c.requiresPassword) {
+      if (myName && myCode && !c.requiresPassword && !joined) {
         socket.emit('player:join', { playerId, name: myName, code: myCode });
       }
     })
     .catch(() => {});
 });
 
+socket.on('disconnect', () => {
+  if (!joined) return;
+  show('conn', true);
+  announce('Connection lost. Reconnecting.');
+  if (prev) render(prev);
+});
+
 socket.on('joinError', ({ reason, badCode }) => {
-  joined = false;
   if (badCode) localStorage.removeItem('quizRoomCode');
-  showLoginError(reason || 'Could not join.');
+  leaveGame(reason || 'Could not join.');
 });
 
 socket.on('roomClosed', () => {
-  joined = false;
   localStorage.removeItem('quizRoomCode');
-  document.getElementById('gameScreen').style.display = 'none';
-  document.getElementById('loginScreen').style.display = 'block';
-  showLoginError('The host closed this game.');
+  leaveGame('The host closed this game.');
 });
 
-socket.on('joined', ({ publicId } = {}) => {
+socket.on('joined', ({ publicId, name, code } = {}) => {
+  if (!$('conn').hidden) {
+    show('conn', false);
+    announce('Connected again.');
+  }
+  lockSent = false;
   joined = true;
   myPublicId = publicId || null;
-  document.getElementById('loginScreen').style.display = 'none';
-  document.getElementById('gameScreen').style.display = 'block';
+  if (name) myName = name;
+  setText('barCode', code || myCode);
+  showGame(true);
 });
 
 socket.on('state', (s) => {
-  if (!joined) return;
-  render(s);
+  if (joined) render(s);
 });
 
+// ---- Rendering ----
 function myTeam(s) {
   const me = s.players.find((p) => p.id === myPublicId);
   return me ? me.team : null;
 }
+const other = (t) => (t === 'A' ? 'B' : 'A');
+const points = (n) => n + (n === 1 ? ' point' : ' points');
+const scoreLine = (s) =>
+  s.teams.A.name + ' ' + s.teams.A.score + ', ' + s.teams.B.name + ' ' + s.teams.B.score + '.';
 
 function render(s) {
-  // Sound on phase transitions (reveal chime keyed to your team's result).
-  if (s.phase !== lastPhase) {
-    const team = myTeam(s);
-    if (s.phase === 'reveal' && s.lastReveal) {
-      quizSound.reveal(team ? !!s.lastReveal.results[team] : null);
-    } else if (s.phase === 'gameover' && lastPhase !== null) {
-      quizSound.fanfare();
-    }
-    lastPhase = s.phase;
-  }
-
-  document.getElementById('phaseBadge').textContent = s.phase;
-  document.getElementById('nameA').textContent = s.teams.A.name;
-  document.getElementById('nameB').textContent = s.teams.B.name;
-  document.getElementById('ptsA').textContent = s.teams.A.score;
-  document.getElementById('ptsB').textContent = s.teams.B.score;
-
-  if (s.questionNumber !== currentQNum) {
-    currentQNum = s.questionNumber;
-    myVote = null;
-  }
-
   const team = myTeam(s);
-  const heading = document.getElementById('teamHeading');
-  if (team === 'A') heading.textContent = 'You: ' + s.teams.A.name;
-  else if (team === 'B') heading.textContent = 'You: ' + s.teams.B.name;
-  else heading.textContent = 'Lobby';
-
-  const lobbyPanel = document.getElementById('lobbyPanel');
-  const howtoPanel = document.getElementById('howtoPanel');
-  const qpanel = document.getElementById('qpanel');
-  const banner = document.getElementById('banner');
-
-  // Show the rules while waiting; hide once questions start.
-  howtoPanel.style.display = s.phase === 'login' || s.phase === 'ready' ? 'block' : 'none';
-  document.getElementById('winTarget').textContent =
-    s.winScore + (s.winScore === 1 ? ' point' : ' points');
-
-  if (s.phase === 'login') {
-    lobbyPanel.style.display = 'block';
-    qpanel.style.display = 'none';
-    const stack = (s.stacks || []).find((st) => st.id === s.stackId);
-    document.getElementById('lobbyTitle').textContent = 'Waiting for the host to draw teams…';
-    document.getElementById('lobbyList').innerHTML =
-      (stack ? 'Set: <b>' + escapeHtml(stack.name) + '</b><br>' : '') +
-      'Players in lobby (' +
-      s.players.length +
-      '): ' +
-      s.players.map((p) => '<b>' + escapeHtml(p.name) + '</b>').join(', ');
-    return;
+  const waiting = s.phase === 'login' || s.phase === 'ready';
+  const revealed = (s.phase === 'reveal' || s.phase === 'gameover') && !!s.lastReveal;
+  const newQuestion =
+    s.phase === 'question' &&
+    (!prev || prev.phase !== 'question' || prev.questionNumber !== s.questionNumber);
+  if (newQuestion) {
+    picked = null;
+    lockSent = false;
   }
+  // An update can remove the control that has focus; note it before drawing.
+  const hadFocus = $('gameScreen').contains(document.activeElement);
 
-  if (s.phase === 'ready') {
-    lobbyPanel.style.display = 'block';
-    qpanel.style.display = 'none';
-    const mates = s.players.filter((p) => p.team === team).map((p) => escapeHtml(p.name));
-    document.getElementById('lobbyTitle').textContent = team
-      ? 'Teams are set — waiting for the host to start'
-      : 'Teams are set';
-    document.getElementById('lobbyList').innerHTML = team
-      ? 'Your team: ' + mates.map((n) => '<b>' + n + '</b>').join(', ')
-      : 'You are not in a team this round — you can spectate.';
-    return;
-  }
-
-  // question / reveal / gameover
-  lobbyPanel.style.display = 'none';
-  updateCountdown(s.deadline, s.phase);
-  const recap = document.getElementById('recapPanel');
-  if (s.phase === 'gameover') {
-    qpanel.style.display = 'none';
-    renderRecap(s, recap, team);
-    return;
-  }
-  recap.style.display = 'none';
-  if (!s.current) {
-    qpanel.style.display = 'none';
-    return;
-  }
-  qpanel.style.display = 'block';
-  document.getElementById('qtopic').textContent = s.current.topic;
-  const tierEl = document.getElementById('qtier');
-  if (tierEl) {
-    tierEl.textContent = s.current.difficulty || '';
-    tierEl.className = 'tier ' + (s.current.difficulty || '');
-  }
-  document.getElementById('qtext').textContent = s.current.text;
-
-  const wrap = document.getElementById('qoptions');
-  wrap.innerHTML = '';
-  const correct = typeof s.current.correct === 'number' ? s.current.correct : null;
-  const teamVoted = team && s.votes[team];
-  const locked = s.phase !== 'question' || !team || teamVoted;
-
-  s.current.options.forEach((opt, i) => {
-    const btn = document.createElement('button');
-    btn.className = 'opt';
-    if (myVote === i) btn.classList.add('selected');
-    if (correct !== null) {
-      if (i === correct) btn.classList.add('correct');
-      else if (myVote === i) btn.classList.add('wrong');
-    }
-    btn.disabled = locked;
-    btn.innerHTML = '<span class="key">' + KEYS[i] + '</span><span>' + escapeHtml(opt) + '</span>';
-    btn.onclick = () => {
-      if (locked) return;
-      myVote = i;
-      socket.emit('team:vote', { answer: i });
-    };
-    wrap.appendChild(btn);
-  });
-
-  banner.innerHTML = '';
-  if (s.phase === 'question') {
-    if (!team) banner.innerHTML = '<div class="banner info">You are spectating this round.</div>';
-    else if (teamVoted)
-      banner.innerHTML = '<div class="banner info">Vote cast. Waiting for the other team…</div>';
-    else banner.innerHTML = '<div class="banner info">Agree as a team, then tap your answer.</div>';
-  } else if ((s.phase === 'reveal' || s.phase === 'gameover') && s.lastReveal && team) {
-    banner.innerHTML = s.lastReveal.results[team]
-      ? '<div class="banner win">Correct! +1 point</div>'
-      : '<div class="banner info">Not this time — 0 points.</div>';
-    if (s.current.explanation) {
-      banner.innerHTML +=
-        '<div class="banner why"><b>Why:</b> ' + escapeHtml(s.current.explanation) + '</div>';
-    }
-  }
-
-  if (s.phase === 'gameover' && s.winner) {
-    banner.innerHTML +=
-      s.winner === team
-        ? '<div class="banner win">🏆 Your team wins!</div>'
-        : '<div class="banner info">' +
-          escapeHtml(s.teams[s.winner].name) +
-          ' wins this game.</div>';
-  }
-}
-
-let cdTimer = null,
-  cdDeadline = null;
-function updateCountdown(deadline, phase) {
-  const el = document.getElementById('countdown');
-  cdDeadline = phase === 'question' ? deadline : null;
-  if (!cdDeadline) {
-    el.style.display = 'none';
-    if (cdTimer) {
-      clearInterval(cdTimer);
-      cdTimer = null;
-    }
-    return;
-  }
-  el.style.display = 'inline-block';
-  const tick = () => {
-    const left = Math.max(0, Math.ceil((cdDeadline - Date.now()) / 1000));
-    el.textContent = '⏱ ' + left + 's';
-    el.style.color = left <= 10 ? 'var(--red)' : '';
-  };
-  tick();
-  if (!cdTimer) cdTimer = setInterval(tick, 1000);
-}
-
-function escapeHtml(str) {
-  return String(str).replace(
-    /[&<>"]/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]
+  playSounds(s, team);
+  setText(
+    'teamHeading',
+    team ? 'You’re on ' + s.teams[team].name : waiting ? 'In the lobby' : 'Watching this match'
   );
+  renderTeams(s, team, revealed);
+  updateCountdown(s);
+
+  show('lobbyPanel', waiting);
+  if (waiting) renderLobby(s, team);
+
+  show('qpanel', !!s.current && (s.phase === 'question' || revealed));
+  if (s.current && !$('qpanel').hidden) renderQuestion(s, team, revealed);
+
+  show('outcome', s.phase === 'gameover');
+  show('recapPanel', s.phase === 'gameover');
+  if (s.phase === 'gameover') {
+    setText('outcome', outcomeText(s, team));
+    if (!prev || prev.phase !== 'gameover') {
+      renderRecap(s, $('recapPanel'), team);
+      $('recapPanel').removeAttribute('style'); // visibility is handled by [hidden] here
+    }
+  }
+
+  announceChanges(s, team, newQuestion);
+
+  // Never take focus from something still on screen; only rescue lost focus.
+  if (hadFocus) {
+    const el = document.activeElement;
+    if (!el || el === document.body || !el.getClientRects().length) {
+      $(waiting ? 'lobbyTitle' : 'qtext').focus({ preventScroll: true });
+    }
+  }
+  prev = s;
+}
+
+function playSounds(s, team) {
+  const last = prev && prev.phase;
+  if (!prev || s.phase === last) return;
+  if (s.phase === 'reveal' && s.lastReveal) {
+    quizSound.reveal(team ? !!s.lastReveal.results[team] : null);
+  } else if (s.phase === 'gameover') {
+    quizSound.fanfare();
+  }
+}
+
+function renderLobby(s, team) {
+  const drawn = s.phase === 'ready';
+  setText('winTarget', points(s.winScore));
+  setText(
+    'lobbyTitle',
+    !drawn
+      ? 'Waiting for the host to draw teams…'
+      : team
+        ? 'You’re on ' + s.teams[team].name
+        : 'Teams are set'
+  );
+  const stack = (s.stacks || []).find((st) => st.id === s.stackId);
+  setText(
+    'lobbySet',
+    drawn
+      ? team
+        ? 'Waiting for the host to start.'
+        : 'You are not in a team this round. You can watch.'
+      : stack
+        ? 'Question set: ' + stack.name
+        : ''
+  );
+  const list = drawn ? s.players.filter((p) => team && p.team === team) : s.players;
+  show('lobbyLabel', list.length > 0);
+  show('lobbyList', list.length > 0);
+  setText('lobbyLabel', drawn ? 'Your team' : 'Players in lobby (' + list.length + ')');
+  $('lobbyList').replaceChildren(
+    ...list.map((p) => {
+      const li = document.createElement('li');
+      li.textContent = p.name + (p.id === myPublicId ? ' (you)' : '');
+      return li;
+    })
+  );
+}
+
+function renderTeams(s, team, revealed) {
+  const live = s.phase === 'question' || revealed;
+  ['A', 'B'].forEach((t) => {
+    const voted = live && s.votes[t];
+    let status = '';
+    if (revealed) {
+      const v = s.teamVotes ? s.teamVotes[t] : null;
+      status =
+        typeof v !== 'number'
+          ? 'No answer, 0 points'
+          : 'Answered ' + KEYS[v] + (s.lastReveal.results[t] ? ', +1 point' : ', 0 points');
+    } else if (s.phase === 'question') {
+      status = voted ? 'Locked in' : 'Still talking';
+    }
+    setText('name' + t, s.teams[t].name + (t === team ? ' (you)' : ''));
+    setText('status' + t, status);
+    setText('pts' + t, String(s.teams[t].score));
+    $('row' + t).classList.toggle('in', !!voted);
+    $('sets').classList.toggle(t.toLowerCase() + '-in', !!voted);
+  });
+  $('sets').classList.toggle('answered', revealed);
+  setText('lensKey', revealed ? KEYS[s.lastReveal.correct] : '');
+  setText('target', 'First to ' + s.winScore + ', and ahead');
+}
+
+function renderQuestion(s, team, revealed) {
+  const q = s.current;
+  const own = typeof s.ownVote === 'number' ? s.ownVote : null;
+  const open = s.phase === 'question' && !!team && !s.votes[team];
+
+  setText(
+    'qmeta',
+    [q.topic, q.difficulty, 'question ' + s.questionNumber].filter(Boolean).join(' · ')
+  );
+  setText('qtext', q.text);
+  $('qtext').toggleAttribute('data-long', q.text.length > 80);
+  $('qtext').toggleAttribute('data-done', revealed);
+
+  // Redraw the answers only when they really change, so an update from
+  // another player never resets a selection or drops keyboard focus.
+  const key = JSON.stringify([
+    s.questionNumber,
+    q.text,
+    open,
+    own,
+    revealed,
+    s.teams.A.name,
+    s.teams.B.name
+  ]);
+  if (key !== answersDrawn) {
+    answersDrawn = key;
+    $('qoptions').replaceChildren(open ? openAnswers(q) : closedAnswers(s, team, own, revealed));
+  }
+
+  show('actRow', s.phase === 'question');
+  show('lockBtn', open);
+  if (s.phase === 'question') renderAction(s, team, open);
+
+  show('result', revealed);
+  if (revealed) {
+    setText('verdict', verdictText(s, team));
+    setText('why', q.explanation || '');
+  }
+}
+
+function answerShell(tag, text, i) {
+  const el = document.createElement(tag);
+  el.className = 'answer';
+  const k = document.createElement('span');
+  k.className = 'key';
+  k.textContent = KEYS[i];
+  const t = document.createElement('span');
+  t.className = 'txt';
+  t.textContent = text;
+  el.append(k, t);
+  return el;
+}
+
+function answerList(tag, q) {
+  const list = document.createElement(tag);
+  list.className = 'answers';
+  // Side by side only when all four are short; CSS applies it on wide screens.
+  list.toggleAttribute(
+    'data-short',
+    q.options.every((o) => o.length <= 40)
+  );
+  return list;
+}
+
+function openAnswers(q) {
+  const set = document.createElement('fieldset');
+  const legend = document.createElement('legend');
+  legend.className = 'sr';
+  legend.textContent = 'Your team’s answer';
+  const list = answerList('div', q);
+  q.options.forEach((opt, i) => {
+    const label = answerShell('label', opt, i);
+    const input = document.createElement('input');
+    input.type = 'radio';
+    input.name = 'answer';
+    input.value = String(i);
+    input.checked = picked === i;
+    input.onchange = () => {
+      picked = i;
+      if (prev) renderAction(prev, myTeam(prev), true);
+    };
+    label.prepend(input);
+    list.append(label);
+  });
+  set.append(legend, list);
+  return set;
+}
+
+function closedAnswers(s, team, own, revealed) {
+  const list = answerList('ul', s.current);
+  list.setAttribute('role', 'list');
+  list.classList.toggle('revealed', revealed);
+  s.current.options.forEach((opt, i) => {
+    const li = answerShell('li', opt, i);
+    const tags = [];
+    if (revealed) {
+      const correct = i === s.lastReveal.correct;
+      const tv = s.teamVotes || {};
+      const by = ['A', 'B'].filter((t) => tv[t] === i);
+      li.classList.add(correct ? 'correct' : by.length ? 'wrong' : 'plain');
+      if (correct) tags.push(['i-tick', 'Correct answer']);
+      by.forEach((t) =>
+        tags.push([
+          correct ? null : 'i-cross',
+          (t === team ? 'Your team' : s.teams[t].name) + ' chose this'
+        ])
+      );
+    } else if (i === own) {
+      li.classList.add('locked');
+      tags.push(['i-lock', 'Your team’s answer']);
+    }
+    if (tags.length) {
+      const box = document.createElement('span');
+      box.className = 'tags';
+      tags.forEach(([icon, text]) => {
+        const tag = document.createElement('span');
+        tag.className = 'tag';
+        if (icon) tag.append(svgIcon(icon));
+        tag.append(text);
+        box.append(tag);
+      });
+      li.append(box);
+    }
+    list.append(li);
+  });
+  return list;
+}
+
+function svgIcon(id) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('class', 'icon');
+  svg.setAttribute('aria-hidden', 'true');
+  const use = document.createElementNS(NS, 'use');
+  use.setAttribute('href', '#' + id);
+  svg.append(use);
+  return svg;
+}
+
+function renderAction(s, team, open) {
+  const ready = open && picked !== null && !lockSent && socket.connected;
+  $('lockBtn').setAttribute('aria-disabled', String(!ready));
+  setText(
+    'lockBtn',
+    lockSent
+      ? 'Locking in…'
+      : picked === null
+        ? 'Pick an answer'
+        : 'Lock in ' + KEYS[picked] + ' for the team'
+  );
+  const soon = open && !lockSent && secondsLeft() !== null && secondsLeft() <= 10;
+  $('actHint').classList.toggle('urgent', soon);
+  let hint;
+  if (!team) hint = 'You are watching this round. You’ll get a team at the next draw.';
+  else if (!open) hint = 'Locked in. Waiting for ' + s.teams[other(team)].name + '.';
+  else if (soon && picked !== null)
+    hint = 'Almost out of time. Your pick only counts once it’s locked in.';
+  else if (soon) hint = 'Almost out of time. Agree on an answer and lock it in.';
+  else if (picked === null)
+    hint = 'Talk it over first. One answer per team, and it can’t be changed.';
+  else
+    hint = 'Only you can see your pick. Has everyone had a say? Once locked, it can’t be changed.';
+  setText('actHint', hint);
+}
+
+$('lockBtn').onclick = () => {
+  if ($('lockBtn').getAttribute('aria-disabled') === 'true' || !prev) return;
+  lockSent = true;
+  socket.emit('team:vote', { answer: picked, question: prev.questionNumber });
+  renderAction(prev, myTeam(prev), true);
+};
+
+function verdictText(s, team) {
+  const r = s.lastReveal.results;
+  if (!team) return 'The answer is ' + KEYS[s.lastReveal.correct] + '.';
+  if (r[team]) return 'Your team got it. +1 point';
+  const v = s.teamVotes ? s.teamVotes[team] : null;
+  return typeof v === 'number' ? 'Not this time. 0 points' : 'No answer locked in. 0 points';
+}
+
+function outcomeText(s, team) {
+  const { A, B } = s.teams;
+  if (!s.winner) return 'Match over. It’s a tie, ' + A.score + '–' + B.score + '.';
+  const w = s.teams[s.winner];
+  const l = s.teams[other(s.winner)];
+  const who = s.winner === team ? 'Your team wins' : 'Winner: ' + w.name;
+  return 'Match over. ' + who + ', ' + w.score + '–' + l.score + '.';
+}
+
+function announceChanges(s, team, newQuestion) {
+  if (!prev) {
+    if (s.phase !== 'question') return;
+  } else if (s.phase === 'ready' && (prev.phase !== 'ready' || myTeam(prev) !== team)) {
+    announce(team ? 'Teams are set. You’re on ' + s.teams[team].name + '.' : 'Teams are set.');
+  } else if (s.phase === 'login' && prev.phase !== 'login') {
+    announce('New match. Waiting for the host to draw teams.');
+  }
+
+  if (newQuestion) {
+    announce('Question ' + s.questionNumber + '. ' + s.current.text);
+    return;
+  }
+  if (!prev) return;
+
+  if (s.phase === 'question') {
+    ['A', 'B'].forEach((t) => {
+      if (!s.votes[t] || prev.votes[t]) return;
+      announce(
+        t === team
+          ? 'Your team locked in ' + KEYS[s.ownVote] + ', ' + s.current.options[s.ownVote] + '.'
+          : 'Locked in: ' + s.teams[t].name + '.'
+      );
+    });
+  }
+  const over = s.phase === 'gameover' && prev.phase !== 'gameover';
+  const justRevealed = s.lastReveal && (s.phase === 'reveal' || over) && prev.phase === 'question';
+  if (justRevealed) {
+    const c = s.lastReveal.correct;
+    announce(
+      'Correct answer: ' +
+        KEYS[c] +
+        ', ' +
+        s.current.options[c] +
+        '. ' +
+        (team ? verdictText(s, team) + '. ' : '') +
+        (s.current.explanation || '') +
+        ' ' +
+        (over ? '' : scoreLine(s))
+    );
+  }
+  if (over) announce(outcomeText(s, team));
+}
+
+// ---- Clock ---- shown every second, announced only at 30 and 10 seconds.
+let cdTimer = null;
+let cdDeadline = null;
+let cdLast = null;
+function secondsLeft() {
+  return cdDeadline ? Math.max(0, Math.ceil((cdDeadline - Date.now()) / 1000)) : null;
+}
+function stopClock() {
+  clearInterval(cdTimer);
+  cdTimer = null;
+  cdDeadline = null;
+  cdLast = null;
+}
+function updateCountdown(s) {
+  const deadline = s.phase === 'question' ? s.deadline : null;
+  show('timeLabel', !!deadline);
+  if (deadline === cdDeadline) return;
+  stopClock();
+  if (!deadline) return;
+  cdDeadline = deadline;
+  cdTimer = setInterval(tick, 250);
+  tick();
+}
+function tick() {
+  const left = secondsLeft();
+  if (left === cdLast) return;
+  const before = cdLast;
+  cdLast = left;
+  setText('countdown', Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'));
+  if (before === null || !prev || prev.phase !== 'question') return;
+  const team = myTeam(prev);
+  const open = !!team && !prev.votes[team];
+  const passed = (n) => before > n && left <= n;
+  if (passed(10)) {
+    renderAction(prev, team, open);
+    announce('10 seconds left.' + (open ? ' ' + $('actHint').textContent : ''));
+  } else if (passed(30)) {
+    announce('30 seconds left.');
+  }
 }

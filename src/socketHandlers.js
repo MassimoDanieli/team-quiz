@@ -31,7 +31,23 @@ function registerSocketHandlers(io, manager) {
     if (!room) return;
     manager.touch(code);
     io.to(`${code}:hosts`).emit('state', room.engine.publicState('host'));
-    io.to(`${code}:players`).emit('state', room.engine.publicState('player'));
+    // One state per team, sent socket by socket: a team's locked answer must
+    // never reach the other team or the big screen before the reveal. Rooms
+    // live in this process, so every socket of the room is local. The team is
+    // looked up at send time, so a redraw cannot leave a stale membership.
+    const views = {};
+    for (const id of io.sockets.adapter.rooms.get(`${code}:players`) || []) {
+      const s = io.sockets.sockets.get(id);
+      if (!s) continue;
+      const team = playerTeam(room, s);
+      const key = team || 'none';
+      s.emit('state', (views[key] ||= room.engine.publicState('player', team)));
+    }
+  }
+
+  // The team of a player socket; null for spectators and unassigned players.
+  function playerTeam(room, socket) {
+    return socket.data.role === 'player' ? room.engine.teamOf(socket.data.playerId) : null;
   }
 
   function superSnapshot() {
@@ -360,14 +376,15 @@ function registerSocketHandlers(io, manager) {
       socket.data.playerId = playerId;
       socket.join(`${c}:players`);
       socket.emit('joined', { playerId, publicId: res.publicId, name: res.name, code: c });
-      socket.emit('state', room.engine.publicState('player'));
-      broadcastRoom(c);
+      broadcastRoom(c); // includes this socket, with its own team's view
     });
 
-    socket.on('team:vote', ({ answer } = {}) => {
+    socket.on('team:vote', ({ answer, question } = {}) => {
       if (socket.data.role !== 'player') return;
       const room = socket.data.code && manager.get(socket.data.code);
-      if (room && room.engine.vote(socket.data.playerId, answer)) broadcastRoom(socket.data.code);
+      if (room && room.engine.vote(socket.data.playerId, answer, question)) {
+        broadcastRoom(socket.data.code);
+      }
     });
 
     // ================= SPECTATOR (read-only big screen) =================
