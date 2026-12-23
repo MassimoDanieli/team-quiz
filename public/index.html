@@ -63,6 +63,11 @@
     <button type="button" class="small-btn" id="stayBtn" aria-describedby="leaveText">Stay</button>
     <button type="button" class="small-btn" id="leaveYes">Leave game</button>
   </div>
+  <div class="leave-ask" id="inviteAsk" role="group" aria-labelledby="inviteText" hidden>
+    <p id="inviteText"></p>
+    <button type="button" class="small-btn" id="inviteStay" aria-describedby="inviteText"></button>
+    <button type="button" class="small-btn" id="inviteGo"></button>
+  </div>
   <p class="conn" id="conn" hidden>Connection lost. Reconnecting…</p>
 
   <!-- LOGIN -->
@@ -73,6 +78,7 @@
       <p class="about">Java &amp; DevOps (and more) · log in, get drawn into a team, play</p>
       <form method="post" id="joinForm" novalidate>
         <h2>Join the game</h2>
+        <p id="inviteNote" hidden></p>
         <label for="codeInput">Game code</label>
         <input id="codeInput" inputmode="numeric" autocomplete="off" maxlength="4" aria-describedby="codeHint loginError" />
         <p class="hint" id="codeHint">4-digit code from your host</p>

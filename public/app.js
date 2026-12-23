@@ -73,7 +73,17 @@ $('soundToggle').onclick = () => {
 // ---- Joining ----
 fetch('/config')
   .then((r) => r.json())
-  .then((c) => show('pwWrap', c.requiresPassword))
+  .then((c) => {
+    show('pwWrap', c.requiresPassword);
+    // Without the password this page can't go back by itself and ask there.
+    if (!c.requiresPassword || !placeCode || !invitation()) return;
+    show('inviteNote', true);
+    setText(
+      'inviteNote',
+      `You have a place in game ${placeCode}. Enter the password to go back to it. ` +
+        `Then you can stay, or move to game ${invitation()}.`
+    );
+  })
   .catch(() => {});
 
 // Keep what was typed while this script was still loading.
@@ -139,10 +149,11 @@ function forgetPlace() {
   playerId = null;
   myPublicId = null;
   placeCode = '';
-  myCode = '';
+  myCode = urlCode(); // perhaps an invitation to a new one
   myPassword = '';
   $('pwInput').value = '';
-  $('codeInput').value = '';
+  $('codeInput').value = myCode;
+  show('inviteNote', false);
   sessionStorage.removeItem('quizPlayerId');
   sessionStorage.removeItem('quizRoomCode');
 }
@@ -150,6 +161,8 @@ function forgetPlace() {
 function leaveGame(msg) {
   const wasIn = joined;
   askLeave(false);
+  show('inviteAsk', false);
+  moving = false;
   joined = false;
   setJoining(false);
   prev = null;
@@ -184,6 +197,7 @@ socket.on('connect_error', () => {
 });
 
 socket.on('disconnect', () => {
+  moving = false;
   if (!joined) return;
   show('conn', true);
   announce('Connection lost. Reconnecting.');
@@ -191,12 +205,15 @@ socket.on('disconnect', () => {
 });
 
 socket.on('joinError', ({ reason, badCode, code }) => {
+  if (moving) {
+    notMoved(badCode ? 'There’s no game ' + invitation() : reason || 'Could not join');
+    return;
+  }
   // Only the end of the game itself costs the place in it: not a wrong password,
   // and not a wrong code for some other game.
   if (badCode && placeCode && (code || myCode) === placeCode) {
     forgetPlace();
     reason = 'That game is over.';
-    $('codeInput').value = myCode = urlCode(); // perhaps an invitation to a new one
   }
   leaveGame(reason || 'Could not join.');
 });
@@ -237,11 +254,59 @@ $('leaveYes').onclick = () => {
   $('codeInput').focus();
 };
 
+// ---- An invitation to another game ---- opened in a tab that still has a place in
+// this one. The address keeps the invitation until the player has answered.
+let moving = false;
+let focusNext = false; // put the focus on the heading once the next state is drawn
+function invitation() {
+  const code = urlCode();
+  return code !== placeCode ? code : '';
+}
+
+function askInvitation() {
+  const isNew = $('inviteAsk').hidden;
+  setText(
+    'inviteText',
+    `You’re still in game ${placeCode}. This invitation is for game ${invitation()}.`
+  );
+  setText('inviteStay', 'Stay in game ' + placeCode);
+  setText('inviteGo', 'Leave and join ' + invitation());
+  show('inviteGo', true);
+  show('inviteAsk', true);
+  if (isNew) $('inviteStay').focus();
+}
+
+function notMoved(why) {
+  moving = false;
+  setText('inviteText', why.replace(/\.$/, '') + '. You’re still in game ' + placeCode + '.');
+  setUrlCode(placeCode);
+  show('inviteGo', false);
+  $('inviteStay').focus();
+  announce($('inviteText').textContent);
+}
+
+$('inviteStay').onclick = () => {
+  if (moving) return;
+  setUrlCode(placeCode);
+  show('inviteAsk', false);
+  refit(true); // the space is free again
+  if (prev) focusHeading(prev, prev.phase === 'login' || prev.phase === 'ready');
+  else focusNext = true;
+};
+// The place here is given up by the server, once the other game has let us in.
+$('inviteGo').onclick = () => {
+  if (moving || !socket.connected) return;
+  moving = true;
+  const code = invitation();
+  socket.emit('player:join', { playerId, name: myName, password: myPassword, code });
+};
+
 socket.on('joined', ({ publicId, name, code } = {}) => {
   if (!$('conn').hidden) {
     show('conn', false);
     announce('Connected again.');
   }
+  const before = placeCode;
   lockSent = false;
   joined = true;
   setJoining(false);
@@ -250,9 +315,22 @@ socket.on('joined', ({ publicId, name, code } = {}) => {
   placeCode = code || myCode;
   myCode = placeCode;
   sessionStorage.setItem('quizRoomCode', placeCode);
-  setUrlCode(placeCode);
   setText('barCode', placeCode);
   showGame(true);
+  const moved = moving && placeCode !== before;
+  moving = false;
+  if (moved) {
+    focusNext = true;
+    prev = null; // nothing of the first game counts here
+    answersDrawn = '';
+    announce('You’re now in game ' + placeCode + '.');
+  }
+  if (before === placeCode && invitation()) {
+    askInvitation();
+  } else {
+    show('inviteAsk', false);
+    setUrlCode(placeCode);
+  }
 });
 
 socket.on('state', (s) => {
@@ -281,7 +359,8 @@ function render(s) {
   }
   const newPhase = newQuestion || !prev || prev.phase !== s.phase;
   // An update can remove the control that has focus; note it before drawing.
-  const hadFocus = $('gameScreen').contains(document.activeElement);
+  const hadFocus = focusNext || $('gameScreen').contains(document.activeElement);
+  focusNext = false;
 
   playSounds(s, team);
   setText(

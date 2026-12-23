@@ -399,7 +399,14 @@ function registerSocketHandlers(io, manager) {
         return;
       }
       replaceOlderSockets(socket, c, playerId);
-      if (socket.data.role === 'player') detachPlayer(socket); // was in another game
+      if (socket.data.role === 'player') {
+        const old = { ...socket.data };
+        detachPlayer(socket);
+        // Moving to another game is leaving the first one. Only now: a refused join
+        // must not cost the place in it.
+        const left = old.code !== c && manager.get(old.code);
+        if (left && left.engine.leave(old.playerId)) broadcastRoom(old.code);
+      }
       socket.data.role = 'player';
       socket.data.code = c;
       socket.data.playerId = playerId;
