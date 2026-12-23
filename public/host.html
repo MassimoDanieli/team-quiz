@@ -90,6 +90,7 @@
           <p id="phaseHint"></p>
           <div class="actions">
             <button type="button" class="primary" id="mainBtn"></button>
+            <button type="button" class="small-btn" id="revealBtn" hidden>Reveal now…</button>
             <button type="button" class="small-btn" id="redrawBtn" hidden>Redraw teams</button>
             <button type="button" class="small-btn" id="newTeamsBtn" hidden>New match…</button>
           </div>
@@ -108,7 +109,7 @@
             <span class="pts"><span class="sr">Score </span><span id="ptsB">0</span></span>
           </li>
         </ul>
-          <p class="time"><span class="clock" id="timeLabel" hidden>Time left <b id="countdown"></b></span><span id="target"></span></p>
+          <p class="time"><span class="clock" id="timeLabel" hidden><span id="timeWhat">Time left</span> <b id="countdown"></b></span><span id="target"></span></p>
         </div>
       </section>
 
@@ -122,6 +123,12 @@
         <h2 class="question" id="qtext"></h2>
         <ul class="answers" id="qoptions" role="list"></ul>
         <p class="result" id="why" hidden></p>
+      </section>
+
+      <!-- Beside the explanation, or beside the winner after the last question. -->
+      <section class="block first-lines" id="firstBlock" aria-labelledby="firstTitle" hidden>
+        <h2 id="firstTitle">Before the teams talked</h2>
+        <div id="firstLines"></div>
       </section>
 
       <section class="block" aria-labelledby="playersTitle">
@@ -165,6 +172,14 @@
           <input id="timerInput" type="number" min="0" max="600" step="5" aria-describedby="timerNote" />
           <button type="submit" class="small-btn" id="timerBtn">Set timer</button>
           <p class="hint" id="timerNote"></p>
+        </form>
+        <label class="check first-check"><input type="checkbox" id="pickBox" aria-describedby="pickNote" /> Pick alone first, then discuss</label>
+        <p class="hint" id="pickNote"></p>
+        <form class="field" id="pickForm" novalidate hidden>
+          <label for="pickInput">Seconds to pick (10–120)</label>
+          <input id="pickInput" type="number" min="10" max="120" step="5" aria-describedby="pickTimeNote" />
+          <button type="submit" class="small-btn" id="pickBtn">Set pick time</button>
+          <p class="hint" id="pickTimeNote"></p>
         </form>
       </section>
 

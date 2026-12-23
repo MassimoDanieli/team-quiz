@@ -135,7 +135,7 @@ const STEPS = {
     hint: () => 'Players can see their team. If someone joined late, redraw first.'
   },
   question: {
-    title: (s) => 'Question ' + s.questionNumber,
+    title: (s) => 'Question ' + s.questionNumber + (s.step ? ', discussion' : ''),
     label: 'Reveal now',
     secondary: true, // the answer normally shows by itself
     event: 'host:reveal',
@@ -147,6 +147,14 @@ const STEPS = {
         (s.deadline ? ' or time runs out.' : '.')
       );
     }
+  },
+  think: {
+    title: (s) => 'Question ' + s.questionNumber + ', first picks',
+    label: 'Start discussion',
+    secondary: true, // it normally starts by itself
+    event: 'host:startDiscussion',
+    hint: () =>
+      'Everyone is picking alone. The discussion starts by itself once all have picked or time runs out.'
   },
   reveal: {
     title: (s) => 'Question ' + s.questionNumber + ', answer',
@@ -162,14 +170,19 @@ const STEPS = {
   }
 };
 
+const stepOf = (s) => STEPS[s.step === 'think' ? 'think' : s.phase];
+
 function renderStep(s) {
-  const step = STEPS[s.phase];
+  const step = stepOf(s);
   const ready = !step.ready || step.ready(s);
   setText('phaseTitle', step.title(s));
   setText('phaseHint', step.hint(s));
   setText('mainBtn', step.label);
   $('mainBtn').className = step.secondary ? 'small-btn' : 'primary';
   $('mainBtn').setAttribute('aria-disabled', String(!ready));
+  // This step can end by itself, and its button must not take the focus with it.
+  if (s.step !== 'think' && document.activeElement === $('revealBtn')) $('mainBtn').focus();
+  show('revealBtn', s.step === 'think');
   show('redrawBtn', s.phase === 'ready');
   show('newTeamsBtn', s.phase === 'gameover');
 }
@@ -179,8 +192,9 @@ $('mainBtn').onclick = () => {
   // this pause the click would land on "Next question" and skip a step.
   if (!prev || Date.now() - phaseAt < 700) return;
   if ($('mainBtn').getAttribute('aria-disabled') === 'true') return;
-  if (prev.phase === 'question' && stillOpen(prev).length) ask('mainBtn');
-  else socket.emit(STEPS[prev.phase].event);
+  if (prev.step === 'think') socket.emit(stepOf(prev).event, { question: prev.questionNumber });
+  else if (prev.phase === 'question' && stillOpen(prev).length) ask('mainBtn');
+  else socket.emit(stepOf(prev).event);
 };
 $('mainBtn').addEventListener('keydown', (e) => {
   if (e.repeat) e.preventDefault(); // a held Enter key must not run through the match
@@ -199,6 +213,11 @@ const RISKY = {
         ' no points.'
       );
     },
+    yes: 'Reveal now',
+    run: () => socket.emit('host:reveal')
+  },
+  revealBtn: {
+    text: 'Reveal the answer now? The teams haven’t talked or locked in yet, so nobody gets a point.',
     yes: 'Reveal now',
     run: () => socket.emit('host:reveal')
   },
@@ -277,14 +296,16 @@ socket.on('hostError', ({ reason }) => {
 });
 
 function render(s) {
-  const phaseChanged = !prev || prev.phase !== s.phase || prev.questionNumber !== s.questionNumber;
+  const newQuestion = !prev || prev.phase !== s.phase || prev.questionNumber !== s.questionNumber;
+  const phaseChanged = newQuestion || prev.step !== s.step;
   const over = s.phase === 'gameover';
   const revealed = s.phase === 'reveal' && !!s.lastReveal;
   if (phaseChanged) {
     phaseAt = Date.now();
     // What was being confirmed may no longer make sense.
-    if (['mainBtn', 'endBtn', 'resetBtn', 'newTeamsBtn'].includes(asking)) closeAsk(false);
-    answerShown = false;
+    if (['mainBtn', 'revealBtn', 'endBtn', 'resetBtn', 'newTeamsBtn'].includes(asking))
+      closeAsk(false);
+    if (newQuestion) answerShown = false;
     setText('hostError', '');
   }
 
@@ -309,6 +330,8 @@ function render(s) {
 
   show('qpanel', !!q);
   if (q) renderQuestion(s, q);
+  // After the match the last question is in the recap, so its lines go here.
+  show('firstBlock', teamsUi.firstLines(s, $('firstLines')).length > 0);
   renderRoster(s);
   renderSettings(s);
 
@@ -406,6 +429,22 @@ function renderSettings(s) {
       (midGame ? '. Changes apply from the next question.' : '.')
   );
 
+  $('pickBox').disabled = !early;
+  $('pickBox').checked = s.pickFirst;
+  setText(
+    'pickNote',
+    'Everyone picks an answer before the team talks. The team sees how many chose each one, not who.' +
+      (early ? '' : ' Locked until the next match.')
+  );
+  show('pickForm', s.pickFirst);
+  $('pickInput').placeholder = s.pickSeconds;
+  setText(
+    'pickTimeNote',
+    'Now: ' +
+      teamsUi.plural(s.pickSeconds, 'second') +
+      (midGame ? '. Changes apply from the next question.' : '.')
+  );
+
   // Refresh a name only when the server's copy changes, so an unsaved edit in
   // one field survives an update that arrives while you type in the other.
   ['A', 'B'].forEach((t) => {
@@ -421,7 +460,7 @@ function renderSettings(s) {
 function announceChanges(s, phaseChanged) {
   if (!prev) return;
   if (phaseChanged) {
-    announce(STEPS[s.phase].title(s) + '. ' + (s.phase === 'gameover' ? resultText(s) : ''));
+    announce(stepOf(s).title(s) + '. ' + (s.phase === 'gameover' ? resultText(s) : ''));
     return;
   }
   const locked = ['A', 'B'].filter((t) => s.phase === 'question' && s.votes[t] && !prev.votes[t]);
@@ -485,6 +524,11 @@ numberForm('winForm', 'winInput', 'winNote', 1, 20, (score) =>
 numberForm('timerForm', 'timerInput', 'timerNote', 0, 600, (seconds) =>
   socket.emit('host:setTimer', { seconds })
 );
+
+numberForm('pickForm', 'pickInput', 'pickTimeNote', 10, 120, (seconds) =>
+  socket.emit('host:setPickSeconds', { seconds })
+);
+$('pickBox').onchange = () => socket.emit('host:setPickFirst', { on: $('pickBox').checked });
 
 $('namesForm').onsubmit = (e) => {
   e.preventDefault();
