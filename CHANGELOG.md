@@ -3,6 +3,15 @@
 Newest first. Dates are from git. Versions before 1.5.0 are not in git: those entries come
 from an older version of the technical overview.
 
+## 1.14.4 (2026-12-23)
+
+### Changed
+
+- The server checks every message against one list of what each may contain
+  (`src/messages.js`), and refuses the rest.
+- An error while handling a message or a timer stays with that message or game, and is logged.
+- A web address that can't be read gets a short, plain answer.
+
 ## 1.14.3 (2026-12-23)
 
 ### Added
