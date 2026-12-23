@@ -121,7 +121,8 @@ Questions over 80 characters use 84% of the question size. After the reveal the 
 
 ### Host panel
 - Denser: body 1rem, question 1.5rem, answers 1.0625rem. From 64rem wide, the running match is on the left and the settings are on the right.
-- One solid ink button per phase, always in the same place: Draw teams, Start game, Reveal answer, Next question, Play again. It ignores clicks for 0.7 seconds after a phase change, so a late click can't skip a step.
+- One main button per phase, always in the same place: Draw teams, Start game, Next question, Play again. During a question it is an outlined "Reveal now", because the answer normally shows by itself, and it asks first if a team is still talking. It ignores clicks for 0.7 seconds after a phase change, so a late click can't skip a step.
+- The correct answer stays hidden behind "Show answer" on every new question, so the window can be shared in a call.
 - Actions that end or erase something sit in their own dashed red block, end in "…", and ask for confirmation beside the button, with the focus on Cancel.
 
 ## Elevation & Depth
@@ -153,7 +154,7 @@ On the big screen the same moment is quieter: the clock gets an outlined white b
 White, 2px ink outline, label above, hint below. Errors use a 4px dashed red border and a written message.
 
 ### Team sets (signature)
-The outline is always in the team's colour, with an ink edge so orange stands out from the green. Dashed and empty means still talking; solid and filled with the pattern means locked in. At the reveal each team's letter sits on a white disc in its own part, or a dash if it gave no answer. The overlap has a letter only when both teams chose the same one. The team list beside it always gives the same facts as text.
+The outline is always in the team's colour, with an ink edge so orange stands out from the green. Dashed and empty means still talking; solid and filled with the pattern means locked in. At the reveal each team's letter sits on a white disc in its own part, or a dash if it gave no answer. When both teams chose the same answer, its letter appears once, in the overlap. The team list beside it always gives the same facts as text.
 
 ### Winner
 A block of the winning team's colour and pattern around a white panel with the name and the score, which appears nowhere else on that screen. A tie shows both patterns. It opens once in 0.6 seconds, or at once with reduced motion.

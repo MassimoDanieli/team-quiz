@@ -32,6 +32,10 @@ const teamsUi = (() => {
     ['A', 'B'].forEach((t) => {
       const pick = q && q.revealed ? q.votes[t] : null;
       picks[t] = typeof pick === 'number' ? KEYS[pick] : null;
+    });
+    // A shared answer belongs to both sets, so it goes in the overlap only.
+    const same = !!picks.A && picks.A === picks.B;
+    ['A', 'B'].forEach((t) => {
       const filled = !!q && (q.revealed ? !!picks[t] : s.votes[t]);
       let status = '';
       if (q && q.revealed) {
@@ -46,12 +50,11 @@ const teamsUi = (() => {
       $('row' + t).classList.toggle('in', filled);
       if (!$('sets')) return;
       $('sets').classList.toggle(t.toLowerCase() + '-in', filled);
-      $('pick' + t).toggleAttribute('hidden', !(q && q.revealed));
+      $('pick' + t).toggleAttribute('hidden', !(q && q.revealed) || same);
       setText('key' + t, picks[t] || '–');
     });
     if (!$('sets')) return;
-    const same = picks.A && picks.A === picks.B;
-    $('sets').classList.toggle('same', !!same);
+    $('sets').classList.toggle('same', same);
     setText('keyBoth', same ? picks.A : '');
   }
 
@@ -87,8 +90,8 @@ const teamsUi = (() => {
     box.replaceChildren(block);
   }
 
-  // One answer card. After the reveal it says who chose it; before, only the
-  // host's copy of the state carries q.correct, so only the host sees the tick.
+  // One answer card. After the reveal it says who chose it; before, it
+  // marks the correct one only if q.correct is set (the host's "Show answer").
   function answer(s, q, opt, i) {
     const li = el('li', 'answer');
     li.append(el('span', 'key', KEYS[i]), el('span', 'txt', opt));
@@ -101,7 +104,7 @@ const teamsUi = (() => {
       by.forEach((t) => tags.push([correct ? null : 'i-cross', s.teams[t].name + ' chose this']));
     } else if (correct) {
       li.classList.add('correct');
-      tags.push(['i-tick', 'Correct, only you see this']);
+      tags.push(['i-tick', 'Correct answer']);
     }
     if (!tags.length) return li;
     const box = el('span', 'tags');

@@ -5,6 +5,7 @@ let hostToken = sessionStorage.getItem('quizHostToken') || '';
 let prev = null; // last state, to work out what changed
 let phaseAt = 0; // when the phase last changed
 let pwPending = false;
+let answerShown = false; // hidden again on every new question, for shared screens
 
 const $ = (id) => document.getElementById(id);
 const show = (id, on) => ($(id).hidden = !on);
@@ -93,6 +94,7 @@ $('copyLinkBtn').onclick = () => {
 };
 
 // ---- The main action ---- one button, one place, one step per phase.
+const stillOpen = (s) => ['A', 'B'].filter((t) => !s.votes[t]).map((t) => s.teams[t].name);
 const enough = (s) => s.players.length >= 2;
 const STEPS = {
   login: {
@@ -113,13 +115,13 @@ const STEPS = {
   },
   question: {
     title: (s) => 'Question ' + s.questionNumber,
-    label: 'Reveal answer',
+    label: 'Reveal now',
+    secondary: true, // the answer normally shows by itself
     event: 'host:reveal',
     hint: (s) => {
-      const open = ['A', 'B'].filter((t) => !s.votes[t]).map((t) => s.teams[t].name);
       return (
         'Waiting for ' +
-        open.join(' and ') +
+        stillOpen(s).join(' and ') +
         '. The answer shows by itself once both teams lock in' +
         (s.deadline ? ' or time runs out.' : '.')
       );
@@ -135,7 +137,7 @@ const STEPS = {
     title: () => 'Match over',
     label: 'Play again (same teams)',
     event: 'host:start',
-    hint: () => 'Or start a new match to draw new teams.'
+    hint: () => 'Play again with the same teams, or start a new match and draw new ones.'
   }
 };
 
@@ -145,17 +147,19 @@ function renderStep(s) {
   setText('phaseTitle', step.title(s));
   setText('phaseHint', step.hint(s));
   setText('mainBtn', step.label);
+  $('mainBtn').className = step.secondary ? 'small-btn' : 'primary';
   $('mainBtn').setAttribute('aria-disabled', String(!ready));
   show('redrawBtn', s.phase === 'ready');
   show('newTeamsBtn', s.phase === 'gameover');
 }
 
 $('mainBtn').onclick = () => {
-  // The answer can reveal itself just as you click "Reveal answer": without
+  // The answer can reveal itself just as you click "Reveal now": without
   // this pause the click would land on "Next question" and skip a step.
   if (!prev || Date.now() - phaseAt < 700) return;
   if ($('mainBtn').getAttribute('aria-disabled') === 'true') return;
-  socket.emit(STEPS[prev.phase].event);
+  if (prev.phase === 'question' && stillOpen(prev).length) ask('mainBtn');
+  else socket.emit(STEPS[prev.phase].event);
 };
 $('mainBtn').addEventListener('keydown', (e) => {
   if (e.repeat) e.preventDefault(); // a held Enter key must not run through the match
@@ -164,6 +168,19 @@ $('redrawBtn').onclick = () => socket.emit('host:drawTeams');
 
 // ---- Actions that end or erase something ---- always confirmed in place.
 const RISKY = {
+  mainBtn: {
+    text: () => {
+      const open = stillOpen(prev);
+      return (
+        'Reveal the answer now? ' +
+        open.join(' and ') +
+        (open.length > 1 ? ' haven’t locked in, so they get' : ' hasn’t locked in, so it gets') +
+        ' no points.'
+      );
+    },
+    yes: 'Reveal now',
+    run: () => socket.emit('host:reveal')
+  },
   endBtn: {
     text: 'End the match now? The leading team wins, or it’s a tie if the scores are level. A question still open doesn’t count.',
     yes: 'End match',
@@ -194,22 +211,26 @@ let asking = null; // id of the button that asked
 function closeAsk(refocus) {
   if (!asking) return;
   const from = $(asking);
+  const hadFocus = $('ask').contains(document.activeElement);
   asking = null;
   show('ask', false);
+  if (hadFocus && !refocus) $('mainBtn').focus();
   if (refocus && !from.disabled && from.getClientRects().length) from.focus();
 }
-Object.keys(RISKY).forEach((id) => {
-  $(id).onclick = () => {
-    if (asking === id) return closeAsk(true);
-    asking = id;
-    setText('askText', RISKY[id].text);
-    setText('askYes', RISKY[id].yes);
-    $(id).closest('.actions').after($('ask'));
-    show('ask', true);
-    $('ask').scrollIntoView({ block: 'nearest' });
-    $('askNo').focus();
-  };
-});
+function ask(id) {
+  if (asking === id) return closeAsk(true);
+  const { text, yes } = RISKY[id];
+  asking = id;
+  setText('askText', typeof text === 'function' ? text() : text);
+  setText('askYes', yes);
+  $(id).closest('.actions').after($('ask'));
+  show('ask', true);
+  $('ask').scrollIntoView({ block: 'nearest' });
+  $('askNo').focus();
+}
+Object.keys(RISKY)
+  .filter((id) => id !== 'mainBtn') // it asks only while a team is still talking
+  .forEach((id) => ($(id).onclick = () => ask(id)));
 $('askNo').onclick = () => closeAsk(true);
 $('askYes').onclick = () => {
   const { run } = RISKY[asking];
@@ -241,7 +262,8 @@ function render(s) {
   if (phaseChanged) {
     phaseAt = Date.now();
     // What was being confirmed may no longer make sense.
-    if (asking === 'endBtn' || asking === 'newTeamsBtn') closeAsk(false);
+    if (['mainBtn', 'endBtn', 'resetBtn', 'newTeamsBtn'].includes(asking)) closeAsk(false);
+    answerShown = false;
     setText('hostError', '');
   }
 
@@ -253,6 +275,7 @@ function render(s) {
       votes: s.teamVotes || {},
       results: revealed ? s.lastReveal.results : null
     };
+    if (!revealed && !answerShown) q.correct = null;
   }
 
   renderStep(s);
@@ -276,9 +299,17 @@ function render(s) {
 
   announceChanges(s, phaseChanged);
   prev = s;
+  if (asking === 'mainBtn') setText('askText', RISKY.mainBtn.text()); // a team may have locked in
 }
 
+$('answerBtn').onclick = () => {
+  answerShown = !answerShown;
+  render(prev);
+};
+
 function renderQuestion(s, q) {
+  show('answerBtn', !q.revealed);
+  setText('answerBtn', answerShown ? 'Hide answer' : 'Show answer');
   setText('qmeta', [q.topic, q.difficulty].filter(Boolean).join(' · '));
   setText('qtext', q.text);
   $('qtext').toggleAttribute('data-done', q.revealed);
@@ -360,6 +391,7 @@ function renderSettings(s) {
   $('reroll').disabled = s.phase === 'question';
 
   $('endBtn').disabled = !midGame;
+  show('resetBtn', s.phase !== 'gameover'); // there it sits beside Play again
   setText('histBtn', 'Reset question history (' + s.usedCount + '/' + s.totalQuestions + ' used)…');
 }
 

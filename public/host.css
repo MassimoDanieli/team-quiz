@@ -48,6 +48,10 @@
 .now .time { display: block; padding-top: 0.375rem; font-size: 0.9375rem; }
 .now .clock b { font-size: 1.5rem; }
 
+/* A step that is not the normal next one: same place, quieter. */
+.now #mainBtn.small-btn { font-size: 1.125rem; padding: 0.5em 1em; }
+.qhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 1rem; margin-bottom: 0.375rem; }
+
 .host .question { margin: 0 0 0.75rem; }
 .host .question[data-done] { font-size: 1.25rem; }
 .host .answers { gap: 0.5rem; }
