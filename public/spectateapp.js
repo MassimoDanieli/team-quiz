@@ -25,7 +25,7 @@ quizSound.enabled = false;
 quizSound.arm();
 $('soundToggle').onclick = () => {
   quizSound.enabled = !quizSound.enabled;
-  setText('soundToggle', quizSound.enabled ? 'Sound on' : 'Sound off');
+  quizSound.drawButton();
 };
 
 // ---- Joining ---- ?room=1234 (the host's "Big screen" link) shows it at once.
@@ -81,6 +81,7 @@ function showDisplay(on) {
   showing = on;
   show('displayScreen', on);
   show('barGame', on);
+  show('siteFoot', !on);
   show('joinScreen', !on);
   show('conn', false);
   if (!on) {

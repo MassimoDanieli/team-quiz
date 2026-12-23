@@ -38,7 +38,6 @@
 
 .footnav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 1.5rem; border-top: 2px solid var(--ink); margin-top: 2.5rem; padding-top: 1rem; }
 .footnav a { padding: 0.25rem 0; }
-.doc .foot { font-size: 1rem; }
 @media (max-width: 39.99rem) {
   .docs { --q: 1.75rem; --body: 1.0625rem; }
   .doc { padding-top: 1.25rem; }

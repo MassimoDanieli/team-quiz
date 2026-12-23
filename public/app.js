@@ -56,7 +56,7 @@ function announce(msg) {
 quizSound.arm();
 $('soundToggle').onclick = () => {
   quizSound.enabled = !quizSound.enabled;
-  setText('soundToggle', quizSound.enabled ? 'Sound on' : 'Sound off');
+  quizSound.drawButton();
 };
 
 // ---- Joining ----
@@ -120,6 +120,7 @@ function showGame(on) {
   show('barGame', on);
   show('loginScreen', !on);
   show('siteNav', !on);
+  show('siteFoot', !on);
 }
 
 // Give the place up: nothing left here can rejoin as this player.
@@ -258,8 +259,9 @@ function render(s) {
   playSounds(s, team);
   setText(
     'teamHeading',
-    team ? 'You’re on ' + s.teams[team].name : waiting ? 'In the lobby' : 'Watching this match'
+    team ? s.teams[team].name : waiting ? 'In the lobby' : 'Watching this match'
   );
+  setText('teamPre', team ? 'You’re on ' : '');
   renderTeams(s, team, revealed);
   updateCountdown(s);
 

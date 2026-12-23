@@ -68,31 +68,35 @@ button { cursor: pointer; }
 .bar-game { flex: 1; min-width: 0; display: flex; align-items: center; column-gap: 1.5rem; }
 .bar-game > span { white-space: nowrap; }
 .bar-game > .bar-team { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: right; }
-.bar-team[hidden] + .bar-btn { margin-left: auto; }
+.bar-team[hidden] + .bar-btn, .bar > .bar-btn { margin-left: auto; }
 .bar-btn { flex: none; background: transparent; border: 2px solid var(--rule); border-radius: 0.5rem; padding: 0.25rem 0.875rem; }
 .bar-btn:hover { border-color: var(--paper); }
 .bar-leave { border-color: transparent; padding-inline: 0; text-decoration: underline; text-underline-offset: 0.2em; }
-/* Phones: name and buttons on top, links or game below */
-@media (max-width: 47.99rem) {
-  .bar { column-gap: 0.75rem; min-height: 5.25rem; }
-  .bar::after { content: ''; order: 1; flex-basis: 100%; }
-  .bar nav { order: 2; flex: 1 0 100%; }
-  .bar nav a { padding: 0.25rem 0; }
-  .bar-game { display: contents; }
-  .bar-game > span { order: 2; line-height: 2rem; }
-  .bar-btn { padding-inline: 0.625rem; }
-  .bar-btn:first-of-type { margin-left: auto; }
+/* Links nobody needs during a game sit in the footer, at the end of the page. */
+.site-foot { position: sticky; top: 100vh; padding: 0.75rem var(--pad); font-size: 1rem; }
+.site-foot nav { display: flex; flex-wrap: wrap; column-gap: 1.5rem; border-top: 2px solid var(--ink); padding-top: 0.5rem; }
+.site-foot a { padding: 0.25rem 0; text-decoration-color: transparent; }
+.site-foot a:hover, .site-foot a[aria-current] { text-decoration-color: currentColor; }
+.bar .icon, .narrow { display: none; }
+/* Phones: still one line, so shorter words. Screen readers get the full ones. */
+@media (max-width: 39.99rem) {
+  .bar { column-gap: 0.75rem; flex-wrap: nowrap; }
+  .bar nav { flex-wrap: nowrap; column-gap: 0.75rem; }
+  .bar .wide { display: none; }
+  .bar .narrow { display: inline; }
+  .bar .icon { display: block; width: 1.5rem; height: 1.5rem; stroke-width: 2; }
+  .phone-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .bar-game { column-gap: 0.75rem; }
+  .bar:has(.bar-game:not([hidden])) .brand { display: none; }
+  .bar-btn { padding-inline: 0.5rem; }
   .bar-leave { padding-inline: 0; }
-}
-@media (max-width: 31.99rem) {
-  .bar { min-height: 7.25rem; } /* the links take two rows, so the game does too */
-  .bar-game > span { flex: 1 0 100%; }
-  .bar-game > .bar-team { flex-basis: 100%; text-align: left; }
+  #barCodeWrap { font-weight: 700; font-variant-numeric: tabular-nums; }
 }
 @media (max-width: 22.5rem) {
-  :root { --pad: 1rem; }
-  .bar { column-gap: 0.5rem; }
-  .bar-btn:not(.bar-leave) { padding-inline: 0.375rem; }
+  :root { --pad: 0.75rem; }
+  .bar { font-size: 0.9375rem; column-gap: 0.5rem; }
+  .bar nav, .bar-game { column-gap: 0.5rem; }
+  .bar-btn { padding-inline: 0.25rem; }
 }
 .leave-ask { background: var(--paper); border-bottom: 3px solid var(--ink); display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem 0.75rem; padding: 0.625rem var(--pad); font-size: 1.125rem; }
 .leave-ask p { font-weight: 700; margin-right: 0.5rem; }

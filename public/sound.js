@@ -45,6 +45,12 @@ const quizSound = (() => {
       enabled = !!v;
       if (enabled) ensureCtx();
     },
+    // The button says the state in words; phones show it as an icon.
+    drawButton() {
+      const state = enabled ? 'on' : 'off';
+      document.getElementById('soundText').textContent = 'Sound ' + state;
+      document.getElementById('soundIcon').setAttribute('href', '#i-sound-' + state);
+    },
     // Call once at page setup: unlocks audio on the first user gesture.
     arm() {
       const unlock = () => ensureCtx();
