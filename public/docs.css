@@ -1,0 +1,31 @@
+/* Pages made for reading (guide, technical overview), on top of play.css. */
+.docs { --q: 2.25rem; --body: 1.125rem; }
+.docs .bar { font-size: 1rem; padding-block: 0.375rem; }
+.doc { max-width: 52rem; margin: 0 auto; padding: 2rem var(--pad) 3rem; line-height: 1.6; }
+.doc h2 { font-size: 1.5rem; margin: 2.5rem 0 0.75rem; }
+.doc .lead { font-size: 1.1875rem; }
+.doc .meta { margin-top: 0.75rem; font-size: 1rem; }
+.doc p { margin-top: 0.75rem; }
+.doc code { font: 0.875em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--paper); border: 1px solid var(--rule); border-radius: 0.3em; padding: 0.05em 0.35em; overflow-wrap: anywhere; }
+.doc pre { font: 0.875rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--paper); border: 2px solid var(--ink); border-radius: 0.75rem; padding: 1rem 1.25rem; margin: 1rem 0; overflow-x: auto; }
+.doc ul:not([class]), .doc .plain { padding-left: 1.4em; margin-top: 0.5rem; }
+.doc ul li { padding: 0.25rem 0; }
+.doc li::marker { color: var(--ink); }
+
+/* Numbered steps, with the answer letters' circle */
+.steps { list-style: none; counter-reset: s; }
+.steps > li { counter-increment: s; position: relative; padding: 0.625rem 0 0.625rem 3.25rem; border-top: 2px solid var(--rule); }
+.steps > li:first-child { border-top-color: var(--ink); }
+.steps > li::before { content: counter(s); position: absolute; left: 0; top: 0.5rem; width: 2.125rem; height: 2.125rem; display: grid; place-items: center; background: var(--paper); border: 2px solid var(--ink); border-radius: 50%; font-weight: 700; line-height: 1; }
+.steps .note { font-size: 1rem; margin-top: 0.375rem; }
+.callout { background: var(--paper); border: 2px solid var(--ink); border-radius: 0.75rem; padding: 1.25rem 1.5rem; margin-top: 2.5rem; }
+.callout h2 { margin-top: 0; }
+
+.footnav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 1.5rem; border-top: 2px solid var(--ink); margin-top: 2.5rem; padding-top: 1rem; }
+.footnav a { padding: 0.25rem 0; }
+.doc .foot { font-size: 1rem; }
+@media (max-width: 39.99rem) {
+  .docs { --q: 1.75rem; --body: 1.0625rem; }
+  .doc { padding-top: 1.25rem; }
+  .steps > li { padding-left: 2.75rem; }
+}
