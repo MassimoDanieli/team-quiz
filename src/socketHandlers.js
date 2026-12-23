@@ -362,6 +362,14 @@ function registerSocketHandlers(io, manager) {
         return false;
       })
     );
+    socket.on('host:setPickFirst', ({ on } = {}) => asAdmin((e) => e.setPickFirst(on)));
+    socket.on('host:setPickSeconds', ({ seconds } = {}) =>
+      asAdmin((e) => e.setPickSeconds(seconds))
+    );
+    // The question number keeps a late click from skipping the next one.
+    socket.on('host:startDiscussion', ({ question } = {}) =>
+      asAdmin((e) => question === e.game.questionNumber && e.startDiscussion())
+    );
     socket.on('host:setDifficulty', ({ tiers } = {}) => asAdmin((e) => e.setDifficulty(tiers)));
     socket.on('host:rerollNames', () => asAdmin((e) => e.rerollNames()));
     socket.on('host:setName', ({ team, name } = {}) => asAdmin((e) => e.setName(team, name)));
@@ -411,7 +419,14 @@ function registerSocketHandlers(io, manager) {
       socket.data.code = c;
       socket.data.playerId = playerId;
       socket.join(`${c}:players`);
-      socket.emit('joined', { playerId, publicId: res.publicId, name: res.name, code: c });
+      const pick = room.engine.pickOf(playerId); // after a refresh, for this player only
+      socket.emit('joined', {
+        playerId,
+        publicId: res.publicId,
+        name: res.name,
+        code: c,
+        ...(pick === null ? {} : { pick })
+      });
       broadcastRoom(c); // includes this socket, with its own team's view
     });
 
@@ -421,6 +436,16 @@ function registerSocketHandlers(io, manager) {
       if (room && room.engine.vote(socket.data.playerId, answer, question)) {
         broadcastRoom(socket.data.code);
       }
+    });
+
+    // A first pick. The answer goes back to this player and to nobody else; the
+    // ticker below tells the room how many have picked.
+    socket.on('player:pick', ({ answer, question } = {}) => {
+      if (socket.data.role !== 'player') return;
+      const room = socket.data.code && manager.get(socket.data.code);
+      const saved = !!room && room.engine.pick(socket.data.playerId, answer, question);
+      socket.emit('pick', { question, saved: !!saved, ...(saved ? { answer } : {}) });
+      if (saved === 'done') broadcastRoom(socket.data.code);
     });
 
     socket.on('player:leave', () => {
@@ -463,7 +488,8 @@ function registerSocketHandlers(io, manager) {
     });
   });
 
-  // Per-room question timer: reveal automatically when a deadline passes.
+  // Per-room question timer: moves on when a deadline passes, and shows new first
+  // picks at most twice a second.
   const ticker = setInterval(() => {
     for (const { code } of manager.list()) {
       const room = manager.get(code);
