@@ -3,6 +3,15 @@
 Newest first. Dates are from git. Versions before 1.5.0 are not in git: those entries come
 from an older version of the technical overview.
 
+## 1.15.1 (2026-12-23)
+
+### Fixed
+
+- In the last 10 seconds, "More answers below" could take the place of the note "Your last
+  pick wasn't saved", although all the answers were on screen (68 of 664 questions at
+  1280x720, 17 at 1366x768). The page now measures each text of the lock bar beside the
+  button it is shown with.
+
 ## 1.15.0 (2026-12-23)
 
 ### Added
