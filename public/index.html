@@ -105,6 +105,7 @@
       <section id="lobbyPanel" aria-labelledby="lobbyTitle" hidden>
         <h1 id="lobbyTitle" tabindex="-1">Waiting for the host…</h1>
         <p class="lead" id="lobbySet"></p>
+        <p id="smallTeam" hidden></p>
         <p id="lobbyLabel"></p>
         <ul class="names" id="lobbyList"></ul>
         <h2>How it works</h2>
@@ -122,7 +123,7 @@
       <section class="fit" id="qpanel" aria-labelledby="qtext" hidden>
         <p class="meta" id="qmeta"></p>
         <!-- With first picks on, takes the place of the line above in narrow windows. -->
-        <p class="meta step-line" id="stepLine" hidden></p>
+        <p class="meta step-line" id="stepRow" hidden><span id="stepNumber"></span><span id="stepLine"></span></p>
         <h1 class="question" id="qtext" tabindex="-1"></h1>
         <div id="qoptions"></div>
         <div class="act" id="actRow">

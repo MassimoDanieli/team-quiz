@@ -173,7 +173,8 @@ for (const backend of ['files', 'Redis']) {
 
       // A refresh gives the pick back, to that player only.
       const { playerId, code } = B[0];
-      const again = client('player:join', { playerId, name: 'Player again', code });
+      const { name } = screen.state.players.find((p) => p.id === B[0].id);
+      const again = client('player:join', { playerId, name, code });
       everyone.push(again);
       await until(() => again.state, 'back after a refresh');
       assert.strictEqual(events(again, 'joined')[0].pick, correct);

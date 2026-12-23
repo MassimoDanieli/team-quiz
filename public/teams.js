@@ -85,8 +85,8 @@ const teamsUi = (() => {
         const won = q.results[t] ? '+1\u00a0point' : '0\u00a0points';
         status = (picks[t] ? 'Answered ' + picks[t] : 'No answer') + ', ' + won;
       } else if (q && s.step === 'think') {
-        const { picked, of } = s.progress[t];
-        status = of < 2 ? 'Team of one' : picked + ' of ' + of + ' picked';
+        const { picked, of, notAlone } = s.progress[t];
+        status = of < 2 && !notAlone ? 'Team of one' : picked + ' of ' + of + ' picked';
       } else if (q) {
         status = filled ? 'Locked in' : 'Still talking';
       }

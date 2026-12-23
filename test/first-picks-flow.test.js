@@ -17,11 +17,13 @@ describe('first picks, played', { skip }, () => {
     ({ run, send, url } = browser);
   });
   after(() => browser && browser.stop());
-  afterEach(() => {
+  function endGame() {
     if (host) host.emit('host:closeRoom');
     [host, ...mates.map((m) => m.sock)].forEach((s) => s && setTimeout(() => s.close(), 100));
+    host = null;
     mates = [];
-  });
+  }
+  afterEach(endGame);
 
   const socket = () => io(url, { transports: ['websocket'], forceNew: true });
   const text = (id) => run(`document.getElementById('${id}').textContent`);
@@ -64,7 +66,7 @@ describe('first picks, played', { skip }, () => {
   };
 
   // Giulia on the page and `n` others; teams are drawn until hers has `size`.
-  async function game(n, size) {
+  async function game(n, size, begin = true) {
     state = null;
     code = null;
     host = socket();
@@ -103,8 +105,10 @@ describe('first picks, played', { skip }, () => {
     assert.strictEqual(mine(), size, 'the team has the right size');
     await until(() => shown('rulePick'), 'the rule in the lobby');
     await listen();
-    host.emit('host:start');
-    await until(() => shown('qpanel'), 'the question');
+    if (begin) {
+      host.emit('host:start');
+      await until(() => shown('qpanel'), 'the question');
+    }
     const others = mates.filter((m) => team(m.id) === team(me));
     return { others, rivals: mates.filter((m) => !others.includes(m)), mine: team(me) };
   }
@@ -270,6 +274,195 @@ describe('first picks, played', { skip }, () => {
     assert.strictEqual(await shown('firstLine'), false);
   });
 
+  // ---- Leaving, and who comes next in the same tab ----
+  const click = (id) => run(`document.getElementById('${id}').click()`);
+  const offline = async () => {
+    await run('void socket.disconnect()');
+    await until(() => state.players.every((p) => p.name !== 'Giulia'), 'offline');
+  };
+  async function save(answer) {
+    await run(`document.querySelectorAll('.answer input')[${answer}].click()`);
+    await click('lockBtn');
+    await until(async () => (await text('lockBtn')).startsWith('Pick saved'), 'saved');
+  }
+
+  for (const how of ['the connection returns', 'the page is opened again'])
+    test(`leaving while offline: the pick goes as soon as ${how}`, async () => {
+      const { others, rivals } = await game(8, 5);
+      await save(0);
+      await offline();
+      await click('leaveYes');
+      if (how === 'the connection returns') {
+        // Someone else joins at once: the first player's leaving still goes first.
+        await run(`window.sent = [];
+          socket.onAnyOutgoing((name) => sent.push(name));
+          document.getElementById('codeInput').value = '${code}';
+          document.getElementById('nameInput').value = 'Sofia';
+          document.getElementById('joinForm').requestSubmit();
+          void socket.connect()`);
+        await until(() => run('joined && !!prev'), 'the next player');
+        const sent = await run('sent');
+        assert.strictEqual(sent.at(-1), 'player:join');
+        assert.ok(sent.length > 1, 'left first');
+      } else await load('index.html');
+      pickAll([...others, ...rivals], 1);
+      await until(() => others[0].state.step === 'discuss', 'nobody waits for who left');
+      assert.deepStrictEqual(others[0].state.counts, { total: 4, by: [0, 4, 0, 0] });
+      assert.strictEqual(await run(`sessionStorage.getItem('quizLeaving')`), null);
+    });
+
+  test('another name in the same tab doesn’t get the pick of the one before', async () => {
+    const { others, rivals } = await game(8, 5);
+    await save(0);
+    await run(`localStorage.setItem('quizPlayerName', 'Sofia')`);
+    await refresh();
+    assert.strictEqual(await text('lockBtn'), 'Pick an answer');
+    assert.strictEqual(await run(`document.querySelectorAll('.answer :checked').length`), 0);
+    pickAll([...others, ...rivals], 1);
+    host.emit('host:startDiscussion', { question: 1 });
+    await until(() => others[0].state.step === 'discuss', 'talking');
+    assert.deepStrictEqual(others[0].state.counts, { total: 4, by: [0, 4, 0, 0] });
+  });
+
+  test('leaving clears the page, also what is hidden; a closed game keeps only the name', async () => {
+    for (const exit of ['leave', 'close']) {
+      const { others, rivals } = await game(8, 5);
+      const { correct, options, text: question } = state.current;
+      await save(correct);
+      pickAll([...others, ...rivals], correct);
+      await until(() => shown('lockBtn').then(async () => state.step === 'discuss'), 'talking');
+      others[0].sock.emit('team:vote', { answer: correct, question: 1 });
+      rivals[0].sock.emit('team:vote', { answer: correct, question: 1 });
+      await until(() => shown('firstLine'), 'the reveal');
+      host.emit('host:endMatch');
+      await until(() => shown('recapPanel'), 'the end');
+      const { A, B } = state.teams;
+      if (exit === 'leave') await click('leaveYes');
+      else host.emit('host:closeRoom');
+      await until(() => shown('joinForm'), 'the form');
+      await new Promise((r) => setTimeout(r, 300));
+      const left = await run(`document.documentElement.outerHTML +
+        [...document.querySelectorAll('input')].map((i) => i.value).join()`);
+      for (const word of ['Mate ', A.name, B.name, question, ...options, 'Answered', 'icked the'])
+        assert.ok(!left.includes(word), `${exit}: "${word}" is still there`);
+      const name = exit === 'leave' ? '' : 'Giulia';
+      assert.strictEqual(await run(`document.getElementById('nameInput').value`), name);
+      assert.strictEqual(await run(`localStorage.getItem('quizPlayerName') || ''`), name);
+      if (exit === 'leave') assert.ok(!left.includes('Giulia'));
+      endGame();
+    }
+    // The page still works for the next game.
+    await game(3, 2);
+    assert.strictEqual(await run(`document.querySelectorAll('.answer input').length`), 4);
+  });
+
+  // ---- What people are told ----
+  test('small teams are told when teams are drawn, and the countdown keeps it', async () => {
+    const notes = [
+      [3, 2, 'With only 2 of you, your teammate will know your pick.'],
+      [5, 3, 'With only 3 of you, your team may guess who picked what.'],
+      [8, 5, '']
+    ];
+    for (const [n, size, note] of notes) {
+      await game(n, size, false);
+      assert.strictEqual(await shown('smallTeam'), !!note, size + ' in the team');
+      if (note) assert.strictEqual(await text('smallTeam'), note);
+      host.emit('host:start');
+      await until(() => shown('qpanel'), 'the question');
+      const last10 = (more = '') =>
+        run(`render({ ...prev, deadline: Date.now() + 9000 ${more} });
+          document.getElementById('warn').getClientRects().length
+            ? document.getElementById('warnText').textContent : 'no warning'`);
+      assert.strictEqual(await last10(), 'Pick an answer and save it.' + (note && ' ' + note));
+      await run(`document.querySelectorAll('.answer input')[1].click()`);
+      assert.ok((await last10()).endsWith(note || 'saved.'));
+      // Not saved in time: said for as long as nothing is chosen, also in the last seconds.
+      const counts = `, step: 'discuss', progress: undefined, counts: { total: 0 }`;
+      assert.match(await last10(counts), /^Your last pick wasn’t saved\. Agree on an answer/);
+      endGame();
+    }
+  });
+
+  test('a teammate drops out after both saved: nobody is told they are alone', async () => {
+    const { others, mine } = await game(4, 2);
+    await save(1);
+    pickAll(others, 2);
+    await until(() => state.progress[mine].picked === 2, 'both saved');
+    others[0].sock.close();
+    await until(() => state.progress?.[mine].of === 1, 'gone for good');
+    await new Promise((r) => setTimeout(r, 200));
+    assert.strictEqual(
+      await text('actHint'),
+      'Saved. You can still change it until this step ends.'
+    );
+    assert.strictEqual(await text('status' + mine), '1 of 1 picked');
+    assert.doesNotMatch(await text('stepLine'), /Time to think/);
+    await run(`document.querySelectorAll('.answer input')[3].click()`);
+    await click('lockBtn');
+    await until(async () => (await text('lockBtn')) === 'Pick saved: D', 'it can still change');
+    host.emit('host:startDiscussion', { question: 1 });
+    await until(async () => (await text('lockBtn')) === 'Choose the team’s answer', 'talking');
+    assert.strictEqual(await text('stepLine'), 'First picks: A 0, B 0, C 1, D 1');
+  });
+
+  test('phones show the question number in every step, on one line', async () => {
+    const above = () =>
+      run(`[...document.querySelectorAll('#qpanel .meta')].filter((p) => p.getClientRects().length)
+        .map((p) => p.innerText).join(' / ')`);
+    const number = /(Question |Q)1\b/i;
+    for (const [width, height] of [
+      [390, 844],
+      [320, 640]
+    ]) {
+      const { others, rivals } = await game(8, 5);
+      await send('Emulation.setDeviceMetricsOverride', {
+        width,
+        height,
+        deviceScaleFactor: 1,
+        mobile: false
+      });
+      await until(() => run(`fitWidth === innerWidth && innerWidth === ${width}`), 'resized');
+      const oneLine = () =>
+        run(`(() => { const p = document.getElementById('stepLine').closest('p');
+          return p.offsetHeight < 1.9 * parseFloat(getComputedStyle(p).fontSize); })()`);
+      const check = async (step) => {
+        const line = await above();
+        assert.match(line, step);
+        assert.match(line, number, width + ' px');
+        assert.ok(await oneLine(), `${width} px, more than one line: ${line}`);
+      };
+      await check(/First picks/);
+      await save(0);
+      pickAll([...others, ...rivals], 1);
+      await until(async () => /A 1, B 4, C 0, D 0/.test(await above()), 'talking');
+      await check(/First picks: A 1/);
+      host.emit('host:reveal');
+      await until(() => shown('firstLine'), 'the reveal');
+      if (width === 390) assert.match(await above(), number);
+      endGame();
+    }
+  });
+
+  test('only a team is asked to talk it over with the team', async () => {
+    const { rivals } = await game(2, 1);
+    await said();
+    pickAll(rivals, 0);
+    await until(() => shown('lockBtn'), 'the answers open');
+    assert.strictEqual(await said(), 'Now choose your answer and lock it in.');
+    endGame();
+    await until(() => shown('joinForm'), 'closed');
+    await game(4, 3);
+    await click('leaveYes'); // and comes back to watch
+    await run(`document.getElementById('codeInput').value = '${code}';
+      document.getElementById('nameInput').value = 'Giulia';
+      document.getElementById('joinForm').requestSubmit()`);
+    await until(async () => (await text('teamHeading')) === 'Watching this match', 'watching');
+    await said();
+    host.emit('host:startDiscussion', { question: 1 });
+    await until(() => state.step === 'discuss', 'talking');
+    assert.strictEqual(await said(), 'Now the teams talk it over.');
+  });
+
   test('the host panel: the setting, the skip, and a reveal that asks first', async () => {
     host = null;
     await load('host.html');
@@ -287,7 +480,6 @@ describe('first picks, played', { skip }, () => {
       m.sock.emit('player:join', { playerId: 'mate-' + i, name: 'Mate ' + i, code });
       mates.push(m);
     }
-    const click = (id) => run(`document.getElementById('${id}').click()`);
     const now = () => mates[0].state || {};
     await until(() => run('prev.players.length === 4'), 'players');
     await click('pickBox');
@@ -295,7 +487,7 @@ describe('first picks, played', { skip }, () => {
     assert.match(await text('pickTimeNote'), /^Now: 45 seconds/);
     await run(`document.getElementById('pickInput').value = '5';
       document.getElementById('pickForm').requestSubmit()`);
-    assert.match(await text('pickTimeNote'), /from 10 to 120/);
+    assert.match(await text('pickTimeNote'), /from 20 to 120/);
     await new Promise((r) => setTimeout(r, 750)); // the panel ignores clicks right after a change
     await click('mainBtn');
     await until(() => now().phase === 'ready', 'teams');

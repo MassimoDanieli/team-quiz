@@ -116,12 +116,16 @@ function registerSocketHandlers(io, manager) {
   // socket wins, and the older one can no longer vote or, by closing, mark
   // the player as gone.
   function replaceOlderSockets(socket, code, playerId) {
-    for (const id of [...(io.sockets.adapter.rooms.get(`${code}:players`) || [])]) {
-      const s = io.sockets.sockets.get(id);
-      if (!s || s === socket || s.data.playerId !== playerId) continue;
+    for (const s of socketsOf(code, playerId)) {
+      if (s === socket) continue;
       detachPlayer(s);
       s.emit('replaced');
     }
+  }
+  function socketsOf(code, playerId) {
+    return [...(io.sockets.adapter.rooms.get(`${code}:players`) || [])]
+      .map((id) => io.sockets.sockets.get(id))
+      .filter((s) => s && s.data.playerId === playerId);
   }
 
   // A join or spectate attempt with a code that matches no room.
@@ -472,6 +476,19 @@ function registerSocketHandlers(io, manager) {
       detachPlayer(socket);
       const room = manager.get(code);
       if (room && room.engine.leave(playerId)) broadcastRoom(code);
+    });
+
+    // The page's own way to leave. It names the place, which only its owner can, so it
+    // also works on a new connection after leaving while offline. The page asks again
+    // until it gets the answer.
+    on('player:finishLeaving', ({ playerId, code }) => {
+      const c = code.trim();
+      const room = manager.get(c);
+      if (room) {
+        socketsOf(c, playerId).forEach(detachPlayer);
+        if (room.engine.leave(playerId)) broadcastRoom(c);
+      }
+      socket.emit('left', { playerId });
     });
 
     // ================= SPECTATOR (read-only big screen) =================

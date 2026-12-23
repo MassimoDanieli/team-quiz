@@ -88,18 +88,18 @@ describe('first picks, settings', () => {
     assert.strictEqual(m.setPickFirst(false), true);
   });
 
-  test('45 seconds by default, 10 to 120, from the next question', () => {
+  test('45 seconds by default, 20 to 120, from the next question', () => {
     const e = match(2, 2);
     assert.strictEqual(e.pickSeconds, 45);
     const left = () => Math.round((e.game.deadline - Date.now()) / 1000);
     assert.strictEqual(left(), 45);
-    for (const bad of [9, 121, 0, 30.5, '30', null, undefined])
+    for (const bad of [19, 10, 121, 0, 30.5, '30', null, undefined])
       assert.strictEqual(e.setPickSeconds(bad), false, String(bad));
-    assert.strictEqual(e.setPickSeconds(10), true);
+    assert.strictEqual(e.setPickSeconds(20), true);
     assert.strictEqual(left(), 45, 'not this question');
     e.hostReveal();
     e.next();
-    assert.strictEqual(left(), 10);
+    assert.strictEqual(left(), 20);
     assert.strictEqual(e.setPickSeconds(120), true);
   });
 });
@@ -211,6 +211,35 @@ describe('first picks, people coming and going', () => {
     e.join('a1', 'a1');
     e.checkTimeout(later(10000));
     assert.strictEqual(step(e), 'think', 'back in time');
+  });
+
+  test('another name with the same id is another person: the pick is gone', () => {
+    const e = match(3, 2);
+    pick(e, 'a0', WRONG);
+    e.join('a0', ' a0 ');
+    assert.strictEqual(e.pickOf('a0'), WRONG, 'the same name');
+    e.join('a0', 'Someone else');
+    assert.strictEqual(e.pickOf('a0'), null);
+    ['a1', 'a2'].forEach((id) => pick(e, id, RIGHT));
+    e.startDiscussion();
+    assert.deepStrictEqual(e.publicState('player', 'A').counts, { total: 2, by: [0, 2, 0, 0] });
+  });
+
+  test('both saved and one is gone: the other is not a team of one', () => {
+    const e = match(2, 2);
+    ['a0', 'a1'].forEach((id) => pick(e, id, RIGHT));
+    e.setConnected('a1', false, Date.now() - 6000);
+    e.checkTimeout();
+    assert.strictEqual(step(e), 'think', 'the other team is still picking');
+    assert.deepStrictEqual(e.publicState('player', 'A').progress.A, {
+      picked: 1,
+      of: 1,
+      notAlone: true
+    });
+    assert.strictEqual(pick(e, 'a0', WRONG), 'saved', 'and can still change');
+    e.leave('a1'); // leaving takes the pick away, and then it is one
+    assert.deepStrictEqual(e.publicState('player', 'A').progress.A, { picked: 1, of: 1 });
+    assert.strictEqual(pick(e, 'a0', RIGHT), false);
   });
 
   test('gone for longer: not waited for, but a saved pick still counts', () => {

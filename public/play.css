@@ -236,7 +236,7 @@ label.answer:has(:focus-visible) { outline: 4px solid var(--ink); outline-offset
   .fit .verdict-row[data-first] + #why { margin-top: 0; }
 }
 @media (max-width: 68.74rem) {
-  .count, .first-line .long, [data-step] #qmeta { display: none; }
+  .count, .first-line .long, [data-step] #qmeta, [data-tight] #qmeta { display: none; }
 }
 
 /* closed: locked, then revealed */

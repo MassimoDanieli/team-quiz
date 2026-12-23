@@ -525,7 +525,7 @@ numberForm('timerForm', 'timerInput', 'timerNote', 0, 600, (seconds) =>
   socket.emit('host:setTimer', { seconds })
 );
 
-numberForm('pickForm', 'pickInput', 'pickTimeNote', 10, 120, (seconds) =>
+numberForm('pickForm', 'pickInput', 'pickTimeNote', 20, 120, (seconds) =>
   socket.emit('host:setPickSeconds', { seconds })
 );
 $('pickBox').onchange = () => socket.emit('host:setPickFirst', { on: $('pickBox').checked });

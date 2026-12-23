@@ -11,7 +11,7 @@ const WIN_SCORE_MIN = 1;
 const WIN_SCORE_MAX = 20;
 
 // First picks, an option: everyone picks alone before the team talks.
-const PICK_SECONDS_MIN = 10;
+const PICK_SECONDS_MIN = 20; // the last 10 have a countdown
 const PICK_SECONDS_MAX = 120;
 const DROP_GRACE_MS = 5000; // a refresh must not end the step for everyone
 const LINE_FOR_OTHERS = 4; // fewer picks than this would show who was right
@@ -26,6 +26,9 @@ function clampWinScore(n) {
 // phases: 'login' | 'ready' | 'question' | 'reveal' | 'gameover'
 // With first picks on, a question has two steps: 'think', then 'discuss'.
 // Pure of any transport concerns — the socket layer calls these methods and broadcasts.
+// Nobody to pick apart from, going by a team's progress.
+const isAlone = ({ of, notAlone }) => of < 2 && !notAlone;
+
 class GameEngine {
   constructor({ sets, order, store, winScore, requiresPassword, maxPlayers, timerSeconds }) {
     this.sets = sets;
@@ -103,6 +106,8 @@ class GameEngine {
     const existing = g.players[playerId];
     if (existing) {
       existing.connected = true;
+      // Another name in the same tab: perhaps the next person at that computer.
+      if (existing.name !== clean) g.picks.delete(playerId);
       existing.name = clean;
     } else {
       // Late joiners (after a draw) start unassigned; they get a team on next draw.
@@ -249,9 +254,13 @@ class GameEngine {
   _progress(now = Date.now()) {
     const count = (team) => {
       const present = this._present(team, now);
+      const { picks, players } = this.game;
+      const saved = [...picks.keys()].filter((id) => players[id].team === team).length;
       return {
-        picked: present.filter((p) => this.game.picks.has(p.id)).length,
-        of: present.length
+        picked: present.filter((p) => picks.has(p.id)).length,
+        of: present.length,
+        // One left, but a teammate who dropped out had saved a pick: there are totals.
+        ...(present.length === 1 && saved > 1 ? { notAlone: true } : {})
       };
     };
     return { A: count('A'), B: count('B') };
@@ -260,7 +269,7 @@ class GameEngine {
   // Someone alone in a team has nobody to pick apart from, so nobody waits for them.
   _allPicked(now = Date.now()) {
     const teams = Object.values(this._progress(now));
-    return teams.some((t) => t.of > 0) && teams.every((t) => t.of < 2 || t.picked === t.of);
+    return teams.some((t) => t.of > 0) && teams.every((t) => isAlone(t) || t.picked === t.of);
   }
 
   // Returns false if refused, 'saved', or 'done' when it was the last one.
@@ -269,7 +278,7 @@ class GameEngine {
     if (g.step !== 'think' || question !== g.questionNumber || now >= g.deadline) return false;
     const p = playerId && g.players[playerId];
     if (!p || !p.team || !validAnswer(answer)) return false;
-    if (this._present(p.team, now).length < 2) return false;
+    if (isAlone(this._progress(now)[p.team])) return false;
     g.picks.set(playerId, answer);
     if (!this._allPicked(now)) return 'saved';
     this.startDiscussion(now);

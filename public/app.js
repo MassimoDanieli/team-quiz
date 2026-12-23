@@ -63,12 +63,13 @@ const setText = (id, text) => {
 // ---- Announcements ----
 // Messages raised in the same moment are read as one, in order.
 let pending = [];
+let announcing = null;
 function announce(msg) {
   if (!msg) return;
   pending.push(msg);
   if (pending.length > 1) return;
   $('live').textContent = '';
-  setTimeout(() => {
+  announcing = setTimeout(() => {
     $('live').textContent = pending.join(' ');
     pending = [];
   }, 100);
@@ -170,6 +171,32 @@ function forgetPlace() {
   sessionStorage.removeItem('quizRoomCode');
 }
 
+// Nothing of the game stays on the page for whoever uses it next, not even hidden.
+const blank = [...document.querySelectorAll('#gameScreen [id], #barGame span[id], #inviteAsk [id]')]
+  .filter((el) => !$('soundToggle').contains(el))
+  .map((el) => ({
+    el,
+    text: el.firstElementChild ? null : el.textContent,
+    attributes: [...el.attributes].map((a) => [a.name, a.value])
+  }));
+function clearGame() {
+  for (const { el, text, attributes } of blank) {
+    if (text !== null) el.textContent = text;
+    for (const { name } of [...el.attributes]) el.removeAttribute(name);
+    for (const [name, value] of attributes) el.setAttribute(name, value);
+  }
+  clearTimeout(announcing);
+  pending = [];
+  $('live').textContent = '';
+  answersDrawn = '';
+  hiddenAnswers = [];
+  picked = null;
+  savedPick = null;
+  lockSent = false;
+  pickSent = false;
+  pickLost = false;
+}
+
 function leaveGame(msg) {
   const wasIn = joined;
   askLeave(false);
@@ -181,6 +208,7 @@ function leaveGame(msg) {
   stopClock();
   show('conn', false);
   showGame(false);
+  clearGame();
   showLoginError(msg);
   if (!wasIn) return;
   scrollTo(0, 0);
@@ -188,6 +216,7 @@ function leaveGame(msg) {
 }
 
 socket.on('connect', () => {
+  finishLeaving(); // before anything else
   if (joining) showLoginError(''); // it may say that the game can't be reached
   if (joined || joining) {
     sendJoin();
@@ -242,6 +271,17 @@ socket.on('replaced', () => {
 });
 
 // ---- Leaving ---- a second press confirms, without covering the game.
+// Places given up here that the server has not confirmed yet, perhaps for want of a
+// connection. It hears about them as soon as there is one.
+let leaving = JSON.parse(sessionStorage.getItem('quizLeaving') || '[]');
+function finishLeaving() {
+  if (socket.connected) leaving.forEach((place) => socket.emit('player:finishLeaving', place));
+}
+socket.on('left', ({ playerId: gone }) => {
+  leaving = leaving.filter((place) => place.playerId !== gone);
+  if (leaving.length) sessionStorage.setItem('quizLeaving', JSON.stringify(leaving));
+  else sessionStorage.removeItem('quizLeaving');
+});
 function askLeave(on) {
   show('leaveAsk', on);
   $('leaveBtn').setAttribute('aria-expanded', String(on));
@@ -259,9 +299,14 @@ $('leaveAsk').addEventListener('keydown', (e) => {
   if (e.key === 'Escape') $('stayBtn').click();
 });
 $('leaveYes').onclick = () => {
-  if (socket.connected) socket.emit('player:leave');
+  leaving.push({ playerId, code: placeCode });
+  sessionStorage.setItem('quizLeaving', JSON.stringify(leaving));
+  finishLeaving();
   forgetPlace();
   leaveGame('');
+  myName = '';
+  $('nameInput').value = '';
+  localStorage.removeItem('quizPlayerName');
   announce('You left the game.');
   $('codeInput').focus();
 };
@@ -369,7 +414,8 @@ function isOpen(s, team) {
   return s.phase === 'question' && !!team && !s.votes[team] && !isAlone(s, team);
 }
 // Alone in the team there is nobody to pick apart from.
-const isAlone = (s, team) => s.step === 'think' && !!team && s.progress[team].of < 2;
+const isAlone = (s, team) =>
+  s.step === 'think' && !!team && s.progress[team].of < 2 && !s.progress[team].notAlone;
 
 function myTeam(s) {
   const me = s.players.find((p) => p.id === myPublicId);
@@ -486,7 +532,13 @@ function showReveal() {
       sizeQuestion(step);
       return end('result') - from() <= view;
     });
+  // The line of first picks takes room. If need be, the line with the topic makes some.
+  $('qpanel').removeAttribute('data-tight');
   if (fits(() => 0)) return;
+  if (!$('firstLine').hidden) {
+    $('qpanel').setAttribute('data-tight', '');
+    if (fits(() => 0)) return;
+  }
   if (fits(correct)) return scrollTo(0, Math.ceil(end('result') - view));
   const verdict = end('verdict') + WHY_CUE - view;
   scrollTo(0, Math.ceil(Math.max(Math.min(correct(), end('result') - view), verdict, 0)));
@@ -539,10 +591,13 @@ function renderLobby(s, team) {
       'rulePick',
       'First, everyone picks an answer alone, in ' +
         s.pickSeconds +
-        ' seconds. Then your team sees how many chose each answer, not who. ' +
-        'In a small team, or if you all pick the same, others can still work it out.'
+        ' seconds. Then your team sees how many chose each answer. Names are never shown, ' +
+        'but in a small team, or if you all pick the same, the numbers can give it away.'
     );
   }
+  const note = drawn && s.pickFirst ? smallTeamNote(teamSize(s, team)) : '';
+  show('smallTeam', !!note);
+  setText('smallTeam', note);
   setText(
     'lobbyTitle',
     !drawn
@@ -594,8 +649,9 @@ function renderQuestion(s, team, revealed) {
   const open = isOpen(s, team);
   const first = revealed && team && s.first ? s.first[team] : null;
 
-  $('qpanel').toggleAttribute('data-step', !!s.step || !!first);
-  show('stepLine', !!s.step);
+  $('qpanel').toggleAttribute('data-step', !!s.step);
+  if (s.phase !== 'reveal') $('qpanel').removeAttribute('data-tight');
+  show('stepRow', !!s.step);
   if (s.step) setText('stepLine', stepText(s, team));
   // Seen in wide windows, where the two steps would otherwise look much the same.
   const step = { think: 'First picks', discuss: 'Team answer' }[s.step];
@@ -650,9 +706,19 @@ function stepText(s, team) {
     if (isAlone(s, team)) return 'Time to think';
     if (!team) return 'First picks';
     const { picked: n, of } = s.progress[team];
-    return 'First picks · ' + n + ' of ' + of + ' have picked';
+    return 'First picks · ' + n + ' of ' + of + ' picked';
   }
   return countsText(s) || 'Discussion';
+}
+// Before it, the question's number, as long as they fit on one line.
+function numberStep(s) {
+  const n = s.questionNumber;
+  setText('stepNumber', '');
+  const line = $('stepRow').offsetHeight;
+  for (const number of ['Question ' + n + ' · ', 'Q' + n + ' · ', '']) {
+    setText('stepNumber', number);
+    if ($('stepRow').offsetHeight <= line) return;
+  }
 }
 function countsText(s) {
   const c = s.counts;
@@ -668,12 +734,26 @@ function countTag(s, i) {
   return el;
 }
 function thinkHint(s, team) {
-  const { of } = s.progress[team];
-  if (of === 2)
-    return 'Pick on your own first. With only 2 of you, your teammate will know your pick.';
-  if (of === 3)
-    return 'Pick on your own first. With only 3 of you, your team may guess who picked what.';
-  return 'Pick on your own first. Your team sees how many chose each answer, not who.';
+  const note = smallTeamNote(s.progress[team].of);
+  return (
+    'Pick on your own first. ' + (note || 'Your team sees how many chose each answer, not who.')
+  );
+}
+const teamSize = (s, team) => s.players.filter((p) => team && p.team === team).length;
+function smallTeamNote(size) {
+  if (size === 2) return 'With only 2 of you, your teammate will know your pick.';
+  if (size === 3) return 'With only 3 of you, your team may guess who picked what.';
+  return '';
+}
+// In the last seconds this takes the hint's place, so it keeps the hint's warnings.
+function warnText(s, team, chosen) {
+  if (s.step === 'think') {
+    const note = smallTeamNote(s.progress[team].of);
+    const what = chosen ? 'Your pick only counts once it’s saved.' : 'Pick an answer and save it.';
+    return what + (note && ' ' + note);
+  }
+  if (chosen) return WARN_PICKED;
+  return (pickLost ? 'Your last pick wasn’t saved. ' : '') + 'Agree on an answer and lock it in.';
 }
 function talkHint(c) {
   if (pickLost)
@@ -799,6 +879,7 @@ function fitQuestion(s, team, open, fresh) {
     fitStep = 0;
     moreSeen = false;
   }
+  if (s.step) numberStep(s);
   plainBar();
   const act = $('actRow');
   const fits = () => {
@@ -817,7 +898,8 @@ function fitQuestion(s, team, open, fresh) {
   };
   const warns = () => {
     setText('warnTime', '10 seconds left.');
-    setText('warnText', WARN_PICKED);
+    const texts = [true, false].map((chosen) => warnText(s, team, chosen));
+    setText('warnText', texts[0].length > texts[1].length ? texts[0] : texts[1]);
     show('actHint', false);
     show('actTime', false);
     show('warn', true);
@@ -943,10 +1025,7 @@ function drawPick(s, team) {
   if (soon) {
     const left = secondsLeft();
     setText('warnTime', left + (left === 1 ? ' second left.' : ' seconds left.'));
-    setText(
-      'warnText',
-      picked !== null ? 'Your pick only counts once it’s saved.' : 'Pick an answer and save it.'
-    );
+    setText('warnText', warnText(s, team, picked !== null));
     return;
   }
   setText(
@@ -976,7 +1055,7 @@ function drawAction(s, team, open) {
   if (soon) {
     const left = secondsLeft();
     setText('warnTime', left + (left === 1 ? ' second left.' : ' seconds left.'));
-    setText('warnText', picked !== null ? WARN_PICKED : 'Agree on an answer and lock it in.');
+    setText('warnText', warnText(s, team, picked !== null));
     return;
   }
   let hint;
@@ -1025,6 +1104,7 @@ function announceChanges(s, team, newQuestion, newStep) {
     if (s.phase !== 'question') return;
   } else if (s.phase === 'ready' && (prev.phase !== 'ready' || myTeam(prev) !== team)) {
     announce(team ? 'Teams are set. You’re on ' + s.teams[team].name + '.' : 'Teams are set.');
+    if (s.pickFirst) announce(smallTeamNote(teamSize(s, team)));
   } else if (s.phase === 'login' && prev.phase !== 'login') {
     announce('New match. Waiting for the host to draw teams.');
   }
@@ -1037,7 +1117,12 @@ function announceChanges(s, team, newQuestion, newStep) {
   if (newStep) {
     if (pickLost) announce('The step ended before your last pick was saved.');
     const counts = countsText(s);
-    announce((counts ? counts + '. ' : '') + 'Now talk it over with your team.');
+    const now = !team
+      ? 'Now the teams talk it over.'
+      : teamSize(s, team) < 2
+        ? 'Now choose your answer and lock it in.'
+        : 'Now talk it over with your team.';
+    announce((counts ? counts + '. ' : '') + now);
     return;
   }
   if (!prev) return;
