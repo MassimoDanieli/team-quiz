@@ -50,7 +50,7 @@ body { color: var(--ink); font: 400 var(--body)/1.5 var(--font); min-height: 100
 h1, h2 { line-height: 1.2; text-wrap: balance; }
 h1 { font-size: var(--q); }
 h2 { font-size: calc(var(--body) * 1.2); }
-h1:focus, .verdict:focus, .winner-name:focus { outline: none; }
+h1:focus, .verdict:focus, #why:focus, .winner-name:focus { outline: none; }
 a { color: inherit; text-underline-offset: 0.2em; text-decoration-thickness: 2px; }
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -75,9 +75,11 @@ button { cursor: pointer; }
 .bar-btn:hover { border-color: var(--paper); }
 .bar-leave { border-color: transparent; padding-inline: 0; text-decoration: underline; text-underline-offset: 0.2em; }
 /* Links nobody needs during a game sit in the footer, at the end of the page. */
-.site-foot { position: sticky; top: 100vh; padding: 0.75rem var(--pad); font-size: 1rem; }
-.site-foot nav { display: flex; flex-wrap: wrap; column-gap: 1.5rem; border-top: 2px solid var(--ink); padding-top: 0.5rem; }
-.site-foot a { padding: 0.25rem 0; text-decoration-color: transparent; }
+.site-foot { position: sticky; top: 100vh; display: flex; padding: 0.75rem var(--pad); font-size: 1rem; }
+.site-foot > * { border-top: 2px solid var(--ink); padding-top: 0.5rem; }
+.site-foot nav { flex: 1; display: flex; flex-wrap: wrap; column-gap: 1.5rem; }
+.site-foot[data-quiet] .made { visibility: hidden; } /* a question is open: keeps its place */
+.site-foot a { display: block; padding: 0.25rem 0; text-decoration-color: transparent; }
 .site-foot a:hover, .site-foot a[aria-current] { text-decoration-color: currentColor; }
 .bar .icon, .narrow { display: none; }
 /* Phones: still one line, so shorter words. Screen readers get the full ones. */
@@ -92,6 +94,10 @@ button { cursor: pointer; }
   .bar:has(.bar-game:not([hidden])) .brand { display: none; }
   .bar-btn { padding-inline: 0.5rem; }
   .bar-leave { padding-inline: 0; }
+  /* The extra line takes its 1.25rem from the empty space above, so no page grows. */
+  .site-foot { display: block; padding-bottom: 0.25rem; margin-top: -1.25rem; }
+  .site-foot .made { border: 0; padding: 0; }
+  .site-foot .made a { padding: 0 0 0.25rem; }
   #barCodeWrap { font-weight: 700; font-variant-numeric: tabular-nums; }
 }
 @media (max-width: 22.5rem) {
@@ -102,6 +108,7 @@ button { cursor: pointer; }
 }
 .leave-ask { background: var(--paper); border-bottom: 3px solid var(--ink); display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem 0.75rem; padding: 0.625rem var(--pad); font-size: 1.125rem; }
 .leave-ask p { font-weight: 700; margin-right: 0.5rem; }
+#inviteNote { margin-top: 0.5rem; }
 .small-btn { background: var(--paper); border: 2px solid var(--ink); border-radius: 0.5rem; padding: 0.375rem 0.875rem; }
 .small-btn:hover { background: var(--ground); }
 .conn { background: var(--paper); border-bottom: 3px dashed var(--wrong); color: var(--wrong); font-weight: 700; padding: 0.75rem var(--pad); }
@@ -137,6 +144,14 @@ button { cursor: pointer; }
   .join form, .join .aside-link { margin-top: 1.25rem; }
   .join label { margin-top: 0.75rem; }
   .join .primary { font-size: 1.5rem; padding: 0.5em 1em; }
+}
+@media (max-height: 47.99rem) and (max-width: 39.99rem) {
+  .join { padding-top: 1rem; }
+  .join .lead, .join .about { margin-top: 0.25rem; line-height: 1.4; }
+  .join form { margin-top: 1rem; }
+  .join label { margin-top: 0.625rem; }
+  .join .error:empty { margin-top: 0; }
+  .join form .primary { padding-block: 0.55em; }
 }
 
 /* Game */
@@ -184,21 +199,15 @@ button { cursor: pointer; }
 .answer { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0.75em; background: var(--paper); border: 2px solid var(--ink); border-radius: 0.75rem; padding: calc(0.5em * var(--room, 1)) 0.7em; font-size: var(--a-fit, var(--a)); line-height: 1.25; }
 .answer .txt { flex: 1 1 calc(100% - 3em); min-width: 0; overflow-wrap: anywhere; }
 .key { flex: none; width: 1.7em; height: 1.7em; display: grid; place-items: center; border: 2px solid currentColor; border-radius: 50%; font-weight: 700; line-height: 1; }
-.tag { display: flex; align-items: center; gap: 0.4em; font-size: max(1rem, 0.72em); font-weight: 700; }
+.tag { display: flex; align-items: center; gap: 0.4em; font-size: max(1rem, 0.72em); font-weight: 700; min-width: 0; overflow-wrap: anywhere; } /* long team names wrap */
 .tag + .tag { margin-top: 0.15em; }
-.tags { flex: none; padding-left: 2.45em; } /* under the text, unless there is room beside it */
+.tags { flex: 0 1 auto; max-width: 100%; padding-left: 2.45em; } /* under the text, unless there is room beside it */
 .icon { flex: none; width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 @media (min-width: 68.75rem) {
   .answers[data-short] { grid-template-columns: 1fr 1fr; }
   .answers:not([data-short]) .answer { flex-wrap: nowrap; }
   .answers:not([data-short]) .txt { flex-basis: 0; }
   .answers:not([data-short]) .tags { max-width: 45%; padding-left: 0; }
-}
-
-/* In narrow windows a long team name would widen the page. */
-@media (max-width: 68.74rem) {
-  .tags { flex: 0 1 auto; max-width: 100%; }
-  .tag { min-width: 0; overflow-wrap: anywhere; }
 }
 
 /* open: real radio buttons, drawn as the letter */
@@ -252,6 +261,16 @@ label.answer:has(:focus-visible) { outline: 4px solid var(--ink); outline-offset
 .result { background: var(--paper); border-radius: 0.75rem; padding: 1.25rem 1.5rem; margin-top: 1.5rem; }
 .verdict { font-weight: 700; font-size: var(--a); line-height: 1.3; }
 #why { max-width: 60em; margin-top: 0.25rem; font-size: calc(var(--body) * 1.1); }
+
+/* At the reveal, app.js uses --room and --type to get the explanation on screen too. */
+.fit .question[data-done] { font-size: max(1.25rem, calc(max(1.375rem, var(--q) * 0.6) * var(--type, 1))); margin-bottom: calc(1.25rem * var(--room, 1)); }
+.fit .result { padding: calc(1.25rem * var(--room, 1)) 1.5rem; margin-top: calc(1.5rem * var(--room, 1)); }
+.fit .verdict { font-size: max(1.125rem, calc(var(--a) * var(--type, 1))); }
+.fit #why { font-size: max(1rem, calc(var(--body) * 1.1 * var(--type, 1))); line-height: calc(1.4 + 0.1 * var(--type, 1)); }
+/* Takes no room of its own, so nothing moves when it goes. */
+.why-more { position: sticky; bottom: 0; height: 0; }
+.why-more .more { position: absolute; bottom: 0.5rem; left: 0; }
+.why-more::before { content: ''; position: absolute; inset: auto 0 0; height: 3.25rem; background: var(--ground); }
 
 /* Team status */
 .teams h2 { margin-bottom: 1rem; }

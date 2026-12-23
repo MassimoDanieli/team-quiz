@@ -157,6 +157,7 @@ function render(s) {
   show('drawPanel', s.phase === 'ready');
   show('qpanel', !!q);
   show('finalPanel', over && !past);
+  show('made', over && !past);
   const wide = s.phase === 'ready' || (over && !past);
   show('teams', !wide);
   $('displayScreen').toggleAttribute('data-wide', wide);

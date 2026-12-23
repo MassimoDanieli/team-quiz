@@ -63,6 +63,11 @@
     <button type="button" class="small-btn" id="stayBtn" aria-describedby="leaveText">Stay</button>
     <button type="button" class="small-btn" id="leaveYes">Leave game</button>
   </div>
+  <div class="leave-ask" id="inviteAsk" role="group" aria-labelledby="inviteText" hidden>
+    <p id="inviteText"></p>
+    <button type="button" class="small-btn" id="inviteStay" aria-describedby="inviteText"></button>
+    <button type="button" class="small-btn" id="inviteGo"></button>
+  </div>
   <p class="conn" id="conn" hidden>Connection lost. Reconnecting…</p>
 
   <!-- LOGIN -->
@@ -73,6 +78,7 @@
       <p class="about">Java &amp; DevOps (and more) · log in, get drawn into a team, play</p>
       <form method="post" id="joinForm" novalidate>
         <h2>Join the game</h2>
+        <p id="inviteNote" hidden></p>
         <label for="codeInput">Game code</label>
         <input id="codeInput" inputmode="numeric" autocomplete="off" maxlength="4" aria-describedby="codeHint loginError" />
         <p class="hint" id="codeHint">4-digit code from your host</p>
@@ -132,7 +138,11 @@
         </div>
         <div class="result" id="result" hidden>
           <p class="verdict" id="verdict" tabindex="-1"></p>
-          <p id="why"></p>
+          <p id="why" tabindex="-1"></p>
+        </div>
+        <!-- Only while the end of the explanation is below the screen. -->
+        <div class="why-more" id="whyMore" hidden>
+          <button type="button" class="more" id="whyBtn">Explanation below <svg class="icon" aria-hidden="true"><use href="#i-down" /></svg></button>
         </div>
       </section>
 
@@ -172,9 +182,10 @@
       <a href="/tech.html">Technical overview</a>
       <a href="/admin.html">Admin</a>
     </nav>
+    <p class="made"><a href="https://github.com/MassimoDanieli/team-quiz">Made by Max Danieli</a></p>
   </footer>
 
-  <script src="/socket.io/socket.io.js"></script>
+  <script src="/socket.io/socket.io.min.js"></script>
   <script src="/sound.js"></script>
   <script src="/teams.js"></script>
   <script src="/recap.js"></script>

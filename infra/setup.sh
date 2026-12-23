@@ -67,6 +67,8 @@ server {
     listen 80;
     server_tokens off;
     server_name ${DOMAIN};
+    # On a slow connection the pages wait for these files. (HTML is compressed already.)
+    gzip_types text/css application/javascript text/javascript;
 
     location / {
         proxy_pass http://127.0.0.1:3000;

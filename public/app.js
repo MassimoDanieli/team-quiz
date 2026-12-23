@@ -73,7 +73,17 @@ $('soundToggle').onclick = () => {
 // ---- Joining ----
 fetch('/config')
   .then((r) => r.json())
-  .then((c) => show('pwWrap', c.requiresPassword))
+  .then((c) => {
+    show('pwWrap', c.requiresPassword);
+    // Without the password this page can't go back by itself and ask there.
+    if (!c.requiresPassword || !placeCode || !invitation()) return;
+    show('inviteNote', true);
+    setText(
+      'inviteNote',
+      `You have a place in game ${placeCode}. Enter the password to go back to it. ` +
+        `Then you can stay, or move to game ${invitation()}.`
+    );
+  })
   .catch(() => {});
 
 // Keep what was typed while this script was still loading.
@@ -139,10 +149,11 @@ function forgetPlace() {
   playerId = null;
   myPublicId = null;
   placeCode = '';
-  myCode = '';
+  myCode = urlCode(); // perhaps an invitation to a new one
   myPassword = '';
   $('pwInput').value = '';
-  $('codeInput').value = '';
+  $('codeInput').value = myCode;
+  show('inviteNote', false);
   sessionStorage.removeItem('quizPlayerId');
   sessionStorage.removeItem('quizRoomCode');
 }
@@ -150,6 +161,8 @@ function forgetPlace() {
 function leaveGame(msg) {
   const wasIn = joined;
   askLeave(false);
+  show('inviteAsk', false);
+  moving = false;
   joined = false;
   setJoining(false);
   prev = null;
@@ -184,6 +197,7 @@ socket.on('connect_error', () => {
 });
 
 socket.on('disconnect', () => {
+  moving = false;
   if (!joined) return;
   show('conn', true);
   announce('Connection lost. Reconnecting.');
@@ -191,12 +205,15 @@ socket.on('disconnect', () => {
 });
 
 socket.on('joinError', ({ reason, badCode, code }) => {
+  if (moving) {
+    notMoved(badCode ? 'There’s no game ' + invitation() : reason || 'Could not join');
+    return;
+  }
   // Only the end of the game itself costs the place in it: not a wrong password,
   // and not a wrong code for some other game.
   if (badCode && placeCode && (code || myCode) === placeCode) {
     forgetPlace();
     reason = 'That game is over.';
-    $('codeInput').value = myCode = urlCode(); // perhaps an invitation to a new one
   }
   leaveGame(reason || 'Could not join.');
 });
@@ -237,11 +254,59 @@ $('leaveYes').onclick = () => {
   $('codeInput').focus();
 };
 
+// ---- An invitation to another game ---- opened in a tab that still has a place in
+// this one. The address keeps the invitation until the player has answered.
+let moving = false;
+let focusNext = false; // put the focus on the heading once the next state is drawn
+function invitation() {
+  const code = urlCode();
+  return code !== placeCode ? code : '';
+}
+
+function askInvitation() {
+  const isNew = $('inviteAsk').hidden;
+  setText(
+    'inviteText',
+    `You’re still in game ${placeCode}. This invitation is for game ${invitation()}.`
+  );
+  setText('inviteStay', 'Stay in game ' + placeCode);
+  setText('inviteGo', 'Leave and join ' + invitation());
+  show('inviteGo', true);
+  show('inviteAsk', true);
+  if (isNew) $('inviteStay').focus();
+}
+
+function notMoved(why) {
+  moving = false;
+  setText('inviteText', why.replace(/\.$/, '') + '. You’re still in game ' + placeCode + '.');
+  setUrlCode(placeCode);
+  show('inviteGo', false);
+  $('inviteStay').focus();
+  announce($('inviteText').textContent);
+}
+
+$('inviteStay').onclick = () => {
+  if (moving) return;
+  setUrlCode(placeCode);
+  show('inviteAsk', false);
+  refit(true); // the space is free again
+  if (prev) focusHeading(prev, prev.phase === 'login' || prev.phase === 'ready');
+  else focusNext = true;
+};
+// The place here is given up by the server, once the other game has let us in.
+$('inviteGo').onclick = () => {
+  if (moving || !socket.connected) return;
+  moving = true;
+  const code = invitation();
+  socket.emit('player:join', { playerId, name: myName, password: myPassword, code });
+};
+
 socket.on('joined', ({ publicId, name, code } = {}) => {
   if (!$('conn').hidden) {
     show('conn', false);
     announce('Connected again.');
   }
+  const before = placeCode;
   lockSent = false;
   joined = true;
   setJoining(false);
@@ -250,9 +315,22 @@ socket.on('joined', ({ publicId, name, code } = {}) => {
   placeCode = code || myCode;
   myCode = placeCode;
   sessionStorage.setItem('quizRoomCode', placeCode);
-  setUrlCode(placeCode);
   setText('barCode', placeCode);
   showGame(true);
+  const moved = moving && placeCode !== before;
+  moving = false;
+  if (moved) {
+    focusNext = true;
+    prev = null; // nothing of the first game counts here
+    answersDrawn = '';
+    announce('You’re now in game ' + placeCode + '.');
+  }
+  if (before === placeCode && invitation()) {
+    askInvitation();
+  } else {
+    show('inviteAsk', false);
+    setUrlCode(placeCode);
+  }
 });
 
 socket.on('state', (s) => {
@@ -281,7 +359,8 @@ function render(s) {
   }
   const newPhase = newQuestion || !prev || prev.phase !== s.phase;
   // An update can remove the control that has focus; note it before drawing.
-  const hadFocus = $('gameScreen').contains(document.activeElement);
+  const hadFocus = focusNext || $('gameScreen').contains(document.activeElement);
+  focusNext = false;
 
   playSounds(s, team);
   setText(
@@ -316,7 +395,12 @@ function render(s) {
   // Starts again for a new question; after that only shrinks, so nothing jumps.
   if (s.phase === 'question') fitQuestion(s, team, !!team && !s.votes[team], newQuestion);
 
-  if (newPhase && s.phase === 'reveal' && revealed) showVerdict();
+  if (s.phase === 'reveal' && revealed) {
+    if (newPhase) showReveal();
+    updateWhyMore();
+  }
+  if (s.phase !== 'reveal') show('whyMore', false);
+  if (s.phase === 'gameover') sizeQuestion(0); // the result is read by scrolling
 
   announceChanges(s, team, newQuestion);
 
@@ -330,13 +414,51 @@ function render(s) {
   prev = s;
 }
 
-// The verdict comes after the answers. If it is off the screen, scroll just enough
-// to show it with its explanation, so the correct answer stays in view if it can.
-function showVerdict() {
-  if ($('verdict').getBoundingClientRect().bottom + 8 <= innerHeight) return;
-  const box = $('result').getBoundingClientRect();
-  scrollTo(0, scrollY + Math.min(box.bottom + 8 - innerHeight, box.top - 8));
+// ---- Reveal ---- the verdict and its explanation come after the answers.
+function sizeQuestion(step) {
+  $('qpanel').style.setProperty('--room', String(FITS[step][0]));
+  $('qpanel').style.setProperty('--type', String(FITS[step][1]));
 }
+
+// Everything on screen, at the largest size that allows it. If nothing does, scroll
+// past the question, but keep the correct answer in view: a cue then leads to the
+// rest. The verdict is always shown.
+let whySeen = false;
+function showReveal() {
+  whySeen = false;
+  const view = document.documentElement.clientHeight;
+  const end = (id) => $(id).getBoundingClientRect().bottom + scrollY + 8;
+  const correct = () =>
+    document.querySelector('.answer.correct').getBoundingClientRect().top + scrollY - 8;
+  const fits = (from) =>
+    FITS.some((_, step) => {
+      sizeQuestion(step);
+      return end('result') - from() <= view;
+    });
+  if (fits(() => 0)) return;
+  if (fits(correct)) return scrollTo(0, Math.ceil(end('result') - view));
+  const verdict = end('verdict') + WHY_CUE - view;
+  scrollTo(0, Math.ceil(Math.max(Math.min(correct(), end('result') - view), verdict, 0)));
+}
+
+// The cue goes for good once the player has seen the end of the explanation.
+const WHY_CUE = 52; // its height, in play.css
+function updateWhyMore() {
+  if (!$('result').getClientRects().length) return;
+  const below = $('why').getBoundingClientRect().bottom > innerHeight + 1;
+  if (!below) whySeen = true;
+  const on = !whySeen;
+  if (!on && document.activeElement === $('whyBtn')) $('why').focus({ preventScroll: true });
+  show('whyMore', on);
+}
+$('whyBtn').onclick = () => {
+  const box = $('result').getBoundingClientRect();
+  $('why').focus({ preventScroll: true });
+  scrollBy(0, Math.ceil(Math.min(box.bottom + 8 - innerHeight, box.top - 8)));
+};
+addEventListener('scroll', () => prev && prev.phase === 'reveal' && updateWhyMore(), {
+  passive: true
+});
 
 function focusHeading(s, waiting) {
   let el = $(waiting ? 'lobbyTitle' : s.phase === 'reveal' ? 'verdict' : 'qtext');
@@ -556,7 +678,6 @@ function fitQuestion(s, team, open, fresh) {
     moreSeen = false;
   }
   plainBar();
-  const panel = $('qpanel');
   const act = $('actRow');
   const fits = () => {
     const end = $('qoptions').getBoundingClientRect().bottom + scrollY;
@@ -580,8 +701,7 @@ function fitQuestion(s, team, open, fresh) {
   };
   const states = !open ? [() => {}] : secondsLeft() === null ? [picks] : [picks, warns];
   for (; ; fitStep++) {
-    panel.style.setProperty('--room', String(FITS[fitStep][0]));
-    panel.style.setProperty('--type', String(FITS[fitStep][1]));
+    sizeQuestion(fitStep);
     const ok = states.every((state) => {
       state();
       return fits();
@@ -592,7 +712,12 @@ function fitQuestion(s, team, open, fresh) {
 }
 
 function refit(fresh) {
-  if (!prev || prev.phase !== 'question' || $('qpanel').hidden) return;
+  if (!prev || $('qpanel').hidden) return;
+  if (prev.phase === 'reveal') {
+    if (fresh && !$('result').hidden) showReveal();
+    updateWhyMore();
+  }
+  if (prev.phase !== 'question') return;
   const team = myTeam(prev);
   fitQuestion(prev, team, !!team && !prev.votes[team], fresh);
 }

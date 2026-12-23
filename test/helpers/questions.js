@@ -94,7 +94,7 @@ async function openAt({ send, run, url }, width, height, page = '') {
   await run('document.fonts.ready.then(() => true)');
   // The server doesn't know the game states drawn here: a connection that opens
   // later would send the page back to the join form.
-  await run('socket.disconnect(); true');
+  await run(`typeof socket === 'undefined' || socket.disconnect(); true`);
 }
 
 module.exports = { sets, total, drawQuestion, gameState, openAt };

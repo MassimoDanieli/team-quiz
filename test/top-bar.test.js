@@ -33,13 +33,14 @@ describe('top bar, source', () => {
       read(page + '.html')
         .match(/<footer class="site-foot"[\s\S]*?<\/footer>/)[0]
         .replace(/ aria-current="page"/g, '');
-    assert.deepStrictEqual(footer('index').match(/href="[^"]*"/g), [
+    assert.deepStrictEqual(footer('index').match(/href="\/[^"]*"/g), [
       'href="/tech.html"',
       'href="/admin.html"'
     ]);
-    [...PAGES, 'spectate'].forEach((page) =>
-      assert.strictEqual(footer(page), footer('index'), page)
-    );
+    PAGES.forEach((page) => assert.strictEqual(footer(page), footer('index'), page));
+    // The big screen shows the signature with the final result instead.
+    const unsigned = footer('index').replace(/ *<p class="made">.*<\/p>\n/, '');
+    assert.strictEqual(footer('spectate'), unsigned);
   });
 
   test('styled in play.css only; the big screen may enlarge its own', () => {
