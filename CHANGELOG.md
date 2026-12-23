@@ -9,10 +9,12 @@ from an older version of the technical overview.
 
 - First picks, off by default. The host can have everyone pick an answer alone before the
   teams talk. Each team then sees how many of them chose each answer, without names, talks,
-  and locks in one answer as before. Picking takes up to 45 seconds; the host can set 10 to
+  and locks in one answer as before. Picking takes up to 45 seconds; the host can set 20 to
   120, or start the discussion early. The question's own time starts with the discussion.
   In wide windows the line above the question starts with the step: "First picks" or
-  "Team answer".
+  "Team answer". On phones the question number stays wherever it fits on that line.
+- Teams of two or three are told, when teams are drawn and while they pick, that others may
+  work out their pick.
 - At the reveal, a line says how many had the right answer before the team talked. The host,
   the big screen and the other team see it only when at least four people picked, and read
   "Fewer than 2" in place of 0 or 1. It never shows who.
@@ -20,8 +22,11 @@ from an older version of the technical overview.
 ### Privacy
 
 - A pick is never sent to anyone but the person who made it. Who picked what is deleted when
-  the picking ends, and is never logged, saved or put in the recap. In a small team, or when
-  everyone picks the same, others can still work it out, and the page says so.
+  the picking ends, and is never logged, saved or put in the recap. Names are never
+  shown, but in a small team, or when everyone picks the same, the numbers can give it away.
+  The lobby and the guide say so.
+- Leaving clears the player's name and everything of the game from the page. It also works
+  while offline: the server hears about it as soon as the connection returns.
 
 ### Fixed
 

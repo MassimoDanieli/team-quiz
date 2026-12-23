@@ -120,7 +120,7 @@ Questions over 80 characters use 84% of the question size. After the reveal the 
 - No page scrolls sideways. Code names of 16 characters or more go to a new line whole, and break before a dot, a bracket or a capital, or after an underscore or a slash, only when they are longer than the line.
 - Every new phase starts with its important part on screen: lobby, team, question, verdict, final result. Updates within a phase never move the page.
 - At the reveal, the question, the answers, the verdict and the explanation are on screen together wherever they fit. Where they don't, the page scrolls past the question but never past the correct answer, and "Explanation below" leads to the rest (`test/reveal.test.js`).
-- First picks must fit as well as the game without them (`test/first-picks-fit-*.test.js`). Under 68.75rem the step or the counts take the place of the topic line ("First picks: A 1, B 2, C 0, D 1"), and the line at the reveal sits beside the verdict. From 68.75rem the counts are beside the answers, and the topic line starts with the step: "First picks", then "Team answer". Each step starts at the top with nothing selected.
+- First picks must fit as well as the game without them (`test/first-picks-fit-*.test.js`). Under 68.75rem the step or the counts take the place of the topic line ("Q3 · First picks: A 1, B 2, C 0, D 1"), with as much of "Question 3" as fits on that one line. The line at the reveal sits beside the verdict, and the topic line goes only if the reveal wouldn't fit with it. From 68.75rem the counts are beside the answers, and the topic line starts with the step: "First picks", then "Team answer". Each step starts at the top with nothing selected.
 - The signature is the quietest thing on a page: footer text, right end, own line on phones, hidden while a question is open. On the big screen it shows only with the final result.
 
 ### Big screen
@@ -165,7 +165,7 @@ Solid ink with white text. Unavailable buttons lose their fill and get a dashed 
 A small white button with a down arrow, inside the lock bar, shown only while the bar hides part of an answer (small phones, mostly held sideways). It takes the place of the hint, so the bar doesn't grow and nothing moves. Pressing it scrolls down and puts the focus on the first hidden answer, without selecting it. Once the player has scrolled to the last answer it stays away until the next question.
 
 ### Time warning
-For the last 10 seconds, only while the team hasn't locked: a white box with a 4px ink outline, a clock and the seconds left, next to the lock button. It comes with one soft note that follows the sound setting. It never flashes.
+For the last 10 seconds, only while the team hasn't locked: a white box with a 4px ink outline, a clock and the seconds left, next to the lock button. It comes with one soft note that follows the sound setting. It never flashes. It takes the hint's place, so it repeats what the hint warned about: a small team, or a pick that wasn't saved in time.
 
 On the big screen the same moment is quieter: the clock gets an outlined white box, with no sound.
 
