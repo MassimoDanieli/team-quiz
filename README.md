@@ -315,6 +315,6 @@ natural next step; Postgres only if you go multi-instance.
 
 ## Possible next steps
 
-- Run multi-replica (Redis-backed shared state is done — see [docs/scaling.md](docs/scaling.md)). What is left is the Helm chart with room-affinity routing (`upstream-hash-by: $arg_room`) and a PDB. Note: this is about running where the rest of the platform runs, **not** about load — ten concurrent games is a hundred sockets, which one small instance handles without noticing.
+- Run more than one copy. This does not work today: the pages would have to send the room code when they connect, and codes would have to be chosen so that they lead back to the right copy ([docs/scaling.md](docs/scaling.md)). Note: this is about running where the rest of the platform runs, **not** about load — ten concurrent games is a hundred sockets, which one small instance handles without noticing.
 - Deploy on the EKS platform using the included Helm chart (`deploy/helm/`).
 - Keep growing the question library as the programme runs.

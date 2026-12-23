@@ -103,10 +103,9 @@ registerSocketHandlers(io, manager);
 async function boot() {
   if (redis.enabled()) {
     redis.connect();
-    // Socket.IO's Redis adapter relays broadcasts between replicas. With room
-    // affinity at the ingress a single pod normally owns a whole game, so this
-    // is belt-and-braces: it keeps things correct while the hash rebalances
-    // after a pod is added or removed.
+    // Socket.IO's Redis adapter relays broadcasts between replicas. It does not
+    // share game state, so more than one replica still does not work: see
+    // docs/scaling.md.
     const pubClient = redis.getClient();
     const subClient = pubClient.duplicate();
     io.adapter(createAdapter(pubClient, subClient));
@@ -126,7 +125,7 @@ function listen() {
         superEnabled: !!config.SUPER_ADMIN_PASSWORD,
         admins: admins.list().length,
         store: store.filePath(),
-        redis: redis.enabled() ? 'enabled (multi-replica)' : 'disabled (single node)'
+        redis: redis.enabled() ? 'enabled' : 'disabled'
       },
       `Quiz server listening on :${config.PORT}`
     );

@@ -1,7 +1,8 @@
-# Running more than one replica
+# Why Team Quiz runs as one copy
 
-This document exists because the obvious plan was wrong, and the reason it was
-wrong is more instructive than the fix.
+**Run exactly one copy (replica) of the server. Two or more do not work today**, with or
+without Redis: a player who reaches a different copy from their host is told that the game
+doesn't exist. This document explains why, what is already in place, and what is missing.
 
 ## The plan that doesn't work
 
@@ -45,31 +46,49 @@ If replicas shared game state, every replica would run its own ticker over every
 room. Three replicas would fire three `reveal()` calls on the same question the
 moment a timer expired.
 
-## What actually makes this app scale
+## The design that would work (not built)
 
 The saving grace is a property of the domain: **games are islands.** Room 4271
 never needs to know anything about room 8830. That makes a game a perfect unit of
 sharding.
 
-So instead of sharing game state, we make sure **exactly one replica owns any
-given game**, and route by room code at the ingress:
+So instead of sharing game state, **exactly one replica would own any given game**,
+and the ingress would route by room code:
 
 ```yaml
 # nginx ingress
 nginx.ingress.kubernetes.io/upstream-hash-by: '$arg_room'
 ```
 
-Every connection carrying `?room=4271` hashes to the same pod. Game state stays
-in memory. The engine stays synchronous. The ticker stays correct, because each
-room has exactly one owner. No locks, no `WATCH`/`MULTI`, no serialising a
+Every connection carrying `?room=4271` would hash to the same pod. Game state could
+stay in memory, the engine synchronous and the ticker correct, because each room
+would have exactly one owner. No locks, no `WATCH`/`MULTI`, no serialising a
 `GameEngine` into JSON on every vote.
 
 This is _room affinity_, and it is not the same thing as sticky sessions.
 
-## What genuinely must be shared
+### What is missing
 
-Two pieces of state are not per-game, and break in ugly ways if each replica
-keeps its own copy:
+Adding that annotation today does nothing useful:
+
+- **The pages don't send the room code when they connect.** They all call `io()` with
+  no parameters, so the ingress has nothing to hash. The code only arrives later,
+  inside the join message.
+- **Room codes are random.** The pod that handles the host's sign-in picks one
+  (`_newCode` in `src/rooms.js`), and nothing makes that the pod the code hashes to. The
+  code would have to be chosen first, the host would reconnect with it, and the pod it
+  lands on would create the room.
+- **Sign-in sessions and login limits are kept per process** (`src/sessions.js`,
+  `src/loginThrottle.js`). A host who lands on another pod has to sign in again, and
+  signing out or changing a password only reaches the sessions on the same pod.
+
+`test/redis-vote.test.js` starts two servers on one Redis and checks that the second one
+refuses the first one's room code.
+
+## What Redis already shares
+
+Two pieces of state are not per-game, and would break in ugly ways if each replica
+kept its own copy:
 
 | State                            | Where           | What breaks without sharing                                                                                                                      |
 | -------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -82,7 +101,8 @@ interface**:
 - **file** (default, `REDIS_URL` unset) — exactly the old behaviour. Single node,
   atomic JSON files. `npm start`, the test suite and plain Docker Compose are
   completely unaffected.
-- **redis** (`REDIS_URL` set) — shared across replicas.
+- **redis** (`REDIS_URL` set) — kept outside the server, ready to be shared. Useful with
+  one copy too: the accounts and history no longer depend on that server's disk.
 
 ### Why the interface stayed synchronous
 
@@ -119,16 +139,16 @@ does not mean recreating every admin account by hand.
 ## The trade-off you are accepting
 
 Game state lives in one pod's memory. **If that pod dies mid-game, that game is
-lost.** Players see the room disappear; the host reopens it and replays the
-question.
+lost.** Players see the room disappear, and the host signs in again and starts a
+new game.
 
 This is a real cost and it should be a conscious choice, not an accident. It is
 acceptable here because:
 
 - games are short (~20 minutes) and scheduled, not 24/7;
 - you control when deployments happen, so you simply don't deploy during a session;
-- a `PodDisruptionBudget` plus a generous `terminationGracePeriodSeconds` keeps
-  voluntary disruptions (node drains, rollouts) from landing on a live game.
+- a `PodDisruptionBudget` cannot help while there is one copy: it would only block node
+  drains, so the chart leaves it off.
 
 The alternative — serialising the whole `GameEngine` into Redis with optimistic
 locking on every vote, plus a leader-elected ticker — buys you survival of a pod
@@ -149,18 +169,19 @@ Single node (unchanged, still the default):
 npm start
 ```
 
-Two replicas locally, with Redis and room-affinity routing:
+With Redis, still one copy:
 
 ```bash
 # .env
 REDIS_URL=redis://redis:6379
 
-docker compose --profile redis up -d --scale app=2
+docker compose --profile redis up -d
 ```
 
 Run the Redis backend tests (skipped by default):
 
 ```bash
-redis-server --daemonize yes --port 6379
-REDIS_TEST_URL=redis://127.0.0.1:6379 npm test
+docker run --rm -d --name tq-redis-test -p 127.0.0.1:6399:6379 redis:7-alpine
+REDIS_TEST_URL=redis://127.0.0.1:6399 npm test
+docker stop tq-redis-test
 ```

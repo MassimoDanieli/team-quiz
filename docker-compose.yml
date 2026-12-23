@@ -32,7 +32,7 @@ services:
       SUPER_ADMIN_PASSWORD: '${SUPER_ADMIN_PASSWORD:-}'
       # Empty by default => single node, file-backed state (nothing changes).
       # With `--profile redis`, set REDIS_URL=redis://redis:6379 in .env to share
-      # admins and question history across replicas. See docs/scaling.md.
+      # admins and question history. Still run one replica: see docs/scaling.md.
       REDIS_URL: '${REDIS_URL:-}'
 
     # Bind to localhost by default and put a proxy in front. With --profile proxy,
@@ -102,7 +102,7 @@ services:
     networks:
       - quiznet
 
-  # ---- Optional Redis for the multi-replica setup ----
+  # ---- Optional Redis for admin accounts and question history ----
   # Enabled only with:  docker compose --profile redis up -d
   # Then set REDIS_URL=redis://redis:6379 in .env so the app picks it up.
   #
