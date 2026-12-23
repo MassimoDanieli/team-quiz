@@ -119,5 +119,6 @@ function renderRecap(s, el, viewerTeam) {
     .join('');
 
   el.innerHTML = '<h2>Match recap</h2>' + head + stats + rows;
+  teamsUi.wrapCode(el);
   el.style.display = 'block';
 }

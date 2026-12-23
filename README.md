@@ -66,10 +66,16 @@ SUPER_ADMIN_PASSWORD=pick-a-strong-one SHARED_PASSWORD=letmein npm start
 npm test
 ```
 
-Node's built-in runner (`node --test`) covers four files:
+Node's built-in runner (`node --test`) covers, among others:
 
 - **`test/engine.test.js`** — the `GameEngine` in isolation with an in-memory store: scoring, the win/tie rule, no-repeat + reset, vote locking, timer, difficulty tiers, and answer hiding. Fast, no sockets.
 - **`test/top-bar.test.js`** — measures the top bar on every page in a real Chrome: nothing in it may move between pages, on signing in, or in a game. Skipped where Chrome isn't installed.
+- **`test/fit.test.js`** — draws every question of every set on the player page in a real Chrome, at five window sizes: question, answers, clock and lock button must be on screen together, with answers at 16px or more. Skipped where Chrome isn't installed.
+- **`test/more-answers.test.js`** — the same on small phones, where a question may not fit: whenever the lock bar hides an answer, the "More answers below" cue must show, cover nothing, go after scrolling, and work with a keyboard and a screen reader.
+- **`test/question-sequence.test.js`** — a question must look the same whatever was on the page before it: all questions one after another, in a mixed order.
+- **`test/no-sideways.test.js`** — no page may scroll sideways on phones: every question on the player page, the host panel and the big screen, open, revealed and in the recap.
+- **`test/rejoin.test.js`** — a refresh or a wrong code must not cost a player their team, with and without a room password.
+- **`test/phase-scroll.test.js`** — every new phase starts with its important part on screen, and updates within a phase don't move the page.
 - **`test/rooms.test.js`** — the `RoomManager`: unique codes, per-room isolation, capacity, idle sweep, and per-admin lookup.
 - **`test/admins.test.js`** — the admin store: validation, scrypt hashing (no plaintext on disk), verify/reset/change/remove, and super-admin verification.
 - **`test/game.test.js`** — the real server over live sockets: game logic end-to-end, admin + super-admin authentication, room isolation, input sanitisation and `/healthz`.

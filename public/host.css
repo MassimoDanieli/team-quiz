@@ -5,6 +5,7 @@
 .host h3 { font-size: 1rem; }
 .panel-page { display: grid; gap: 1rem; padding: 1rem var(--pad) 2rem; max-width: 100rem; margin: 0 auto; }
 .live-col, .setup-col { display: grid; gap: 1rem; align-content: start; min-width: 0; }
+.live-col > *, .setup-col > *, .now > * { min-width: 0; overflow-wrap: break-word; } /* long names wrap */
 .block { border-top: 2px solid var(--ink); padding-top: 0.625rem; min-width: 0; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.625rem; }
 .host .small-btn { font-size: 1rem; line-height: 1.4; color: var(--ink); text-decoration: none; }

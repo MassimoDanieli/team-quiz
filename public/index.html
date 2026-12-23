@@ -34,6 +34,9 @@
       <symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 7v5l3 2M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18z" /></symbol>
       <symbol id="i-lock" viewBox="0 0 24 24"><path d="M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z" /></symbol>
       <symbol id="i-tick" viewBox="0 0 24 24"><path d="M4 13l5 5L20 6" /></symbol>
+      <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v15M5 12l7 7l7-7" /></symbol>
+      <symbol id="i-sound-on" viewBox="0 0 24 24"><path d="M4 9.5v5h4l5 4v-13l-5 4zM16.5 9a4.5 4.5 0 0 1 0 6M19 6a9 9 0 0 1 0 12" /></symbol>
+      <symbol id="i-sound-off" viewBox="0 0 24 24"><path d="M4 9.5v5h4l5 4v-13l-5 4zM16.5 9.5l5 5M21.5 9.5l-5 5" /></symbol>
       <symbol id="i-cross" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19" /></symbol>
     </defs>
   </svg>
@@ -43,15 +46,13 @@
     <nav id="siteNav" aria-label="Site">
       <a href="/index.html" aria-current="page">Play</a>
       <a href="/host.html">Host</a>
-      <a href="/guide.html">How to run it</a>
-      <a href="/tech.html">Technical overview</a>
-      <a href="/admin.html">Admin</a>
+      <a href="/guide.html"><span class="wide">How to run it</span><span class="narrow">Guide</span></a>
     </nav>
     <div class="bar-game" id="barGame" hidden>
-      <span id="barCodeWrap">Game <span id="barCode"></span></span>
-      <span class="bar-team" id="teamHeading"></span>
-      <button type="button" class="bar-btn" id="soundToggle">Sound on</button>
-      <button type="button" class="bar-btn bar-leave" id="leaveBtn" aria-expanded="false" aria-controls="leaveAsk">Leave game</button>
+      <span id="barCodeWrap"><span class="phone-sr">Game </span><span id="barCode"></span></span>
+      <span class="bar-team"><span class="phone-sr" id="teamPre"></span><span id="teamHeading"></span></span>
+      <button type="button" class="bar-btn" id="soundToggle"><svg class="icon" aria-hidden="true"><use id="soundIcon" href="#i-sound-on" /></svg><span id="soundText" class="phone-sr">Sound on</span></button>
+      <button type="button" class="bar-btn bar-leave" id="leaveBtn" aria-expanded="false" aria-controls="leaveAsk">Leave<span class="phone-sr"> game</span></button>
     </div>
   </header>
 
@@ -67,8 +68,9 @@
   <!-- LOGIN -->
   <main class="join" id="loginScreen">
     <div>
-      <h1>Team Quiz</h1>
-      <p class="lead">Java &amp; DevOps (and more) · log in, get drawn into a team, play</p>
+      <h1><span>Two teams.</span> <span>One question.</span> <span>Think together.</span></h1>
+      <p class="lead">Discuss, agree and lock in your answer. Learn something new every round.</p>
+      <p class="about">Java &amp; DevOps (and more) · log in, get drawn into a team, play</p>
       <form method="post" id="joinForm" novalidate>
         <h2>Join the game</h2>
         <label for="codeInput">Game code</label>
@@ -110,7 +112,7 @@
         <p>It's about discussing and reasoning together, not about being the fastest.</p>
       </section>
 
-      <section id="qpanel" aria-labelledby="qtext" hidden>
+      <section class="fit" id="qpanel" aria-labelledby="qtext" hidden>
         <p class="meta" id="qmeta"></p>
         <h1 class="question" id="qtext" tabindex="-1"></h1>
         <div id="qoptions"></div>
@@ -118,14 +120,18 @@
           <button type="button" class="primary" id="lockBtn">Lock in</button>
           <!-- Second copy of the clock, for layouts where the team column sits below. -->
           <span class="act-time" id="actTime" aria-hidden="true" hidden></span>
-          <p id="actHint"></p>
-          <p class="warn" id="warn" hidden>
-            <svg class="icon" aria-hidden="true"><use href="#i-clock" /></svg>
-            <span><b id="warnTime"></b> <span id="warnText"></span></span>
-          </p>
+          <div class="act-note">
+            <p id="actHint"></p>
+            <p class="warn" id="warn" hidden>
+              <svg class="icon" aria-hidden="true"><use href="#i-clock" /></svg>
+              <span><b id="warnTime"></b> <span id="warnText"></span></span>
+            </p>
+            <!-- Only while this bar hides an answer. It takes the hint's place, so the bar doesn't grow. -->
+            <button type="button" class="more" id="moreBtn" hidden>More answers below <svg class="icon" aria-hidden="true"><use href="#i-down" /></svg></button>
+          </div>
         </div>
         <div class="result" id="result" hidden>
-          <p class="verdict" id="verdict"></p>
+          <p class="verdict" id="verdict" tabindex="-1"></p>
           <p id="why"></p>
         </div>
       </section>
@@ -161,6 +167,12 @@
       <p class="time"><span id="timeLabel" hidden>Time left <b id="countdown"></b></span><span id="target"></span></p>
     </aside>
   </main>
+  <footer class="site-foot" id="siteFoot">
+    <nav aria-label="More">
+      <a href="/tech.html">Technical overview</a>
+      <a href="/admin.html">Admin</a>
+    </nav>
+  </footer>
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="/sound.js"></script>

@@ -25,7 +25,7 @@ quizSound.enabled = false;
 quizSound.arm();
 $('soundToggle').onclick = () => {
   quizSound.enabled = !quizSound.enabled;
-  setText('soundToggle', quizSound.enabled ? 'Sound on' : 'Sound off');
+  quizSound.drawButton();
 };
 
 // ---- Joining ---- ?room=1234 (the host's "Big screen" link) shows it at once.
@@ -81,6 +81,7 @@ function showDisplay(on) {
   showing = on;
   show('displayScreen', on);
   show('barGame', on);
+  show('siteFoot', !on);
   show('joinScreen', !on);
   show('conn', false);
   if (!on) {
@@ -230,6 +231,7 @@ function renderQuestion(s, q) {
 
   show('why', q.revealed && !!q.explanation);
   setText('why', q.explanation || '');
+  teamsUi.wrapCode($('qpanel'));
 }
 
 // ---- Final result and recap ----
@@ -245,6 +247,7 @@ function renderFinal(s) {
   setText('lastText', last.text);
   setText('lastAnswer', 'Answer: ' + KEYS[last.correct] + ', ' + last.options[last.correct]);
   setText('lastWhy', last.explanation || '');
+  teamsUi.wrapCode($('lastQ'));
 }
 
 function renderSteps(s, over) {

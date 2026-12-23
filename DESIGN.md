@@ -91,7 +91,7 @@ A pale green page with dark green ink, and two bright colours reserved for the t
 
 **The Never Colour Alone Rule.** Hide the colour and every state must still be readable from its border, mark and words.
 
-**The Still Bar Rule.** The top bar has one height, type size and set of positions on every page, signed in or not. The current page gets an underline and nothing else. In a game it shows game details in the same space. It is defined once, in `public/play.css`; only the big screen has its own.
+**The Still Bar Rule.** The top bar has one height, type size and set of positions on every page, signed in or not. The current page gets an underline and nothing else. In a game it shows game details in the same space. It is one line everywhere: phones use shorter words and a sound icon, and in a game the name Team Quiz makes room for the code and the team. It has only the links people need to play or host; Technical overview and Admin are in the footer, which is the same on every page and hidden during a game. It is defined once, in `public/play.css`; only the big screen has its own. It always reaches the scrollbar: every page keeps one, with a Quiet Rule track so it never looks like an empty strip. The big screen has none and fills the window.
 
 ## Typography
 
@@ -106,13 +106,19 @@ A pale green page with dark green ink, and two bright colours reserved for the t
 | 68.75rem and up | 3.75rem | 1.875rem | 1.25rem |
 | 106rem and up | 4.25rem | 2.75rem | 1.625rem |
 
+These are the largest sizes. When a question would not fit the window, the player screen first tightens the spacing (to 40%), then shrinks question and answers together. Answers never go below 1rem and the question never below 1.25rem. The size is chosen once per question, with room for the tallest lock bar, so the time warning moves nothing.
+
 Questions over 80 characters use 84% of the question size. After the reveal the question drops to 60%, so the explanation fits on screen.
 
 ## Layout
 
 - Wide windows have two columns: the question side, and a 19.75rem team column (25rem on projectors). Narrow windows stack them in that order.
 - Answers use one column. They go two by two only from 68.75rem and when all four are 40 characters or fewer.
+- Question, four answers, clock and lock button are on screen together, without scrolling, for every question at 1280x720, 1366x768, 1440x800, 960x720 and 390x844 (`test/fit.test.js`).
 - The lock button, with the clock or time warning, stays pinned to the bottom of windows at least 17rem tall, including phones held sideways.
+
+- No page scrolls sideways. Code names of 16 characters or more go to a new line whole, and break before a dot, a bracket or a capital, or after an underscore or a slash, only when they are longer than the line.
+- Every new phase starts with its important part on screen: lobby, team, question, verdict, final result. Updates within a phase never move the page.
 
 ### Big screen
 - The page is one slide that never scrolls. Every size is a multiple of `--u`, 1% of a 16:9 slide's width, so a 1280x720 share and a 1920x1080 projector show the same picture.
@@ -146,6 +152,9 @@ Circles carry identity: team sets, answer letters and lobby names. Blocks have g
 
 ### Buttons
 Solid ink with white text. Unavailable buttons lose their fill and get a dashed outline, and stay focusable.
+
+### More answers below
+A small white button with a down arrow, inside the lock bar, shown only while the bar hides part of an answer (small phones, mostly held sideways). It takes the place of the hint, so the bar doesn't grow and nothing moves. Pressing it scrolls down and puts the focus on the first hidden answer, without selecting it. Once the player has scrolled to the last answer it stays away until the next question.
 
 ### Time warning
 For the last 10 seconds, only while the team hasn't locked: a white box with a 4px ink outline, a clock and the seconds left, next to the lock button. It comes with one soft note that follows the sound setting. It never flashes.

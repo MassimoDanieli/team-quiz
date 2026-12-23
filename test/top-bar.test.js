@@ -21,10 +21,25 @@ describe('top bar, source', () => {
     const header = (page) => {
       const html = read(page + '.html');
       const nav = html.match(/<header class="bar">[\s\S]*?<\/nav>/)[0];
-      assert.match(nav, new RegExp(`href="/${page}.html" aria-current="page"`), page);
+      const more = html.match(/<footer class="site-foot"[\s\S]*?<\/footer>/)[0];
+      assert.match(nav + more, new RegExp(`href="/${page}.html" aria-current="page"`), page);
       return nav.replace(/ aria-current="page"| id="siteNav"/g, '').replace(/\s+/g, ' ');
     };
     PAGES.forEach((page) => assert.strictEqual(header(page), header('index'), page));
+  });
+
+  test('the same footer on every page, with Technical overview and Admin', () => {
+    const footer = (page) =>
+      read(page + '.html')
+        .match(/<footer class="site-foot"[\s\S]*?<\/footer>/)[0]
+        .replace(/ aria-current="page"/g, '');
+    assert.deepStrictEqual(footer('index').match(/href="[^"]*"/g), [
+      'href="/tech.html"',
+      'href="/admin.html"'
+    ]);
+    [...PAGES, 'spectate'].forEach((page) =>
+      assert.strictEqual(footer(page), footer('index'), page)
+    );
   });
 
   test('styled in play.css only; the big screen may enlarge its own', () => {
@@ -69,13 +84,18 @@ function measure() {
   return {
     bar: box(bar),
     padding: getComputedStyle(bar).padding,
-    brand: text(bar.querySelector('.brand')),
+    brand: seen(bar.querySelector('.brand')) && text(bar.querySelector('.brand')),
     links,
     buttons: [...bar.querySelectorAll('button')].filter(seen).map((b) => b.textContent),
     inside: [...bar.querySelectorAll('*')]
       .filter(seen)
       .every((el) => el.getBoundingClientRect().bottom <= bar.getBoundingClientRect().bottom),
     scrollbar: innerWidth - root.clientWidth,
+    track: getComputedStyle(root).scrollbarColor.match(/rgb\([^)]*\)/g)[1],
+    page: getComputedStyle(root).backgroundColor,
+    // Up to the scrollbar, or to the edge of the window without one.
+    reaches:
+      bar.getBoundingClientRect().x === 0 && bar.getBoundingClientRect().right === root.clientWidth,
     sideways: root.scrollWidth - root.clientWidth,
     scrolls: root.scrollHeight > root.clientHeight
   };
@@ -97,13 +117,26 @@ describe('top bar, in Chrome', { skip }, () => {
         document.getElementById(id).value = v;
       document.getElementById('${form}').requestSubmit();
     })()`);
-  const resize = (width) =>
+  const resize = (width, height = 800) =>
     send('Emulation.setDeviceMetricsOverride', {
       width,
-      height: 800,
+      height,
       deviceScaleFactor: 1,
       mobile: false
     });
+
+  const BIG = [
+    [1280, 720],
+    [1920, 1080]
+  ];
+  const big = []; // { state, size, ...measure() }
+  async function recordBig(state) {
+    for (const [width, height] of BIG) {
+      await resize(width, height);
+      big.push({ state, width, height, ...(await run(`(${measure})()`)) });
+    }
+    await resize(1280);
+  }
 
   const results = []; // { state, width, ...measure() }
   async function record(state) {
@@ -164,6 +197,13 @@ describe('top bar, in Chrome', { skip }, () => {
     host.emit('host:start');
     await until(() => shown('qpanel'), 'the first question');
     await record('player, question');
+
+    await open('spectate');
+    await recordBig('signed out');
+    await run(`document.getElementById('codeInput').value = '${code}';
+      document.querySelector('form').requestSubmit()`);
+    await until(() => shown('qpanel'), 'the question on the big screen');
+    await recordBig('question');
     other.close();
 
     if (process.env.SHOW_TABLE) console.log(JSON.stringify(results));
@@ -174,14 +214,21 @@ describe('top bar, in Chrome', { skip }, () => {
       const rows = results.filter((r) => r.width === width);
       const [first] = rows;
       assert.strictEqual(rows.length, PAGES.length * 2 + 2);
-      assert.strictEqual(Object.keys(first.links).length, 5);
+      assert.strictEqual(Object.keys(first.links).length, 3);
       for (const row of rows) {
         const what = `${row.state}, ${width} px`;
         assert.strictEqual(row.bar, first.bar, 'bar: ' + what);
         assert.strictEqual(row.padding, first.padding, 'padding: ' + what);
-        assert.deepStrictEqual(row.brand, first.brand, 'Team Quiz: ' + what);
-        if (row.state.startsWith('player')) assert.deepStrictEqual(row.links, {}, what);
+        // On phones the game details need the whole line, so the name steps aside.
+        const inGame = row.state.startsWith('player');
+        if (inGame && width < 640) assert.strictEqual(row.brand, false, what);
+        else assert.deepStrictEqual(row.brand, first.brand, 'Team Quiz: ' + what);
+        assert.strictEqual(row.bar.split(' ')[3], '52', 'one line: ' + what);
+        if (inGame) assert.deepStrictEqual(row.links, {}, what);
         else assert.deepStrictEqual(row.links, first.links, 'links: ' + what);
+        assert.ok(row.reaches, 'no empty strip beside the bar: ' + what);
+        assert.notStrictEqual(row.track, row.page, 'the scrollbar can be seen: ' + what);
+        assert.ok(row.scrollbar > 0, 'tested with a visible scrollbar: ' + what);
         assert.ok(row.inside, 'everything fits in the bar: ' + what);
         assert.ok(row.sideways <= 0, 'no sideways scrolling: ' + what);
       }
@@ -194,10 +241,20 @@ describe('top bar, in Chrome', { skip }, () => {
     });
   }
 
+  test('the big screen fills the whole window, with no scrollbar', () => {
+    assert.strictEqual(big.length, BIG.length * 2);
+    for (const row of big) {
+      const what = `${row.state}, ${row.width}x${row.height}`;
+      assert.ok(row.reaches, 'the bar reaches the edge: ' + what);
+      assert.strictEqual(row.scrollbar, 0, 'no scrollbar: ' + what);
+      assert.ok(!row.scrolls && row.sideways <= 0, 'nothing to scroll: ' + what);
+    }
+  });
+
   test('hover and keyboard focus change nothing but the underline and outline', async () => {
     await open('guide');
     const still = JSON.stringify(await run(`(${measure})()`));
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 3; i++) {
       const at = await run(`(() => {
         const a = document.querySelectorAll('.bar nav a')[${i}];
         a.focus({ focusVisible: true });

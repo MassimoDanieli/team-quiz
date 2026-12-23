@@ -39,9 +39,7 @@
     <nav aria-label="Site">
       <a href="/index.html">Play</a>
       <a href="/host.html">Host</a>
-      <a href="/guide.html">How to run it</a>
-      <a href="/tech.html">Technical overview</a>
-      <a href="/admin.html" aria-current="page">Admin</a>
+      <a href="/guide.html"><span class="wide">How to run it</span><span class="narrow">Guide</span></a>
     </nav>
     <button type="button" class="bar-btn" id="suSignOutBtn" hidden>Sign out</button>
   </header>
@@ -114,6 +112,12 @@
       <div id="roomList">None right now.</div>
     </section>
   </main>
+  <footer class="site-foot" id="siteFoot">
+    <nav aria-label="More">
+      <a href="/tech.html">Technical overview</a>
+      <a href="/admin.html" aria-current="page">Admin</a>
+    </nav>
+  </footer>
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="/adminapp.js"></script>

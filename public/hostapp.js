@@ -338,6 +338,7 @@ function renderQuestion(s, q) {
   list.replaceChildren(...q.options.map((opt, i) => teamsUi.answer(s, q, opt, i)));
   show('why', q.revealed && !!q.explanation);
   setText('why', q.explanation || '');
+  teamsUi.wrapCode($('qpanel'));
 }
 
 function renderRoster(s) {

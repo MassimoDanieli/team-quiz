@@ -14,10 +14,20 @@ let playerId = sessionStorage.getItem('quizPlayerId');
 localStorage.removeItem('quizPlayerId');
 localStorage.removeItem('quizRoomCode');
 let myName = localStorage.getItem('quizPlayerName') || '';
-let myCode = sessionStorage.getItem('quizRoomCode') || '';
-// a room code in the URL (?room=1234) wins and prefills the field
-const urlCode = new URLSearchParams(location.search).get('room');
-if (urlCode && /^\d{4}$/.test(urlCode)) myCode = urlCode;
+// The game this tab has a place in: kept only after a successful join, and
+// stronger than the address, which may still hold another code (?room=1234).
+let placeCode = sessionStorage.getItem('quizRoomCode') || '';
+function urlCode() {
+  const code = new URLSearchParams(location.search).get('room');
+  return code && /^\d{4}$/.test(code) ? code : '';
+}
+function setUrlCode(code) {
+  const url = new URL(location.href);
+  if (code) url.searchParams.set('room', code);
+  else url.searchParams.delete('room');
+  history.replaceState(null, '', url);
+}
+let myCode = placeCode || urlCode(); // the game to join
 
 let myPassword = ''; // kept in memory only, so a dropped connection can rejoin
 
@@ -25,6 +35,7 @@ let joined = false;
 let joining = false; // Join was pressed and the server has not answered yet
 let myPublicId = null;
 let prev = null; // last rendered state, to work out what changed
+history.scrollRestoration = 'manual'; // render() decides what to show first
 let picked = null; // private selection, never sent before the lock
 let lockSent = false;
 let answersDrawn = '';
@@ -56,7 +67,7 @@ function announce(msg) {
 quizSound.arm();
 $('soundToggle').onclick = () => {
   quizSound.enabled = !quizSound.enabled;
-  setText('soundToggle', quizSound.enabled ? 'Sound on' : 'Sound off');
+  quizSound.drawButton();
 };
 
 // ---- Joining ----
@@ -89,7 +100,6 @@ $('joinForm').addEventListener('submit', (e) => {
   localStorage.setItem('quizPlayerName', name);
   playerId = playerId || uuid();
   sessionStorage.setItem('quizPlayerId', playerId);
-  sessionStorage.setItem('quizRoomCode', code);
   setJoining(true);
   // Without a connection yet, the 'connect' handler sends it.
   if (socket.connected) sendJoin();
@@ -120,12 +130,15 @@ function showGame(on) {
   show('barGame', on);
   show('loginScreen', !on);
   show('siteNav', !on);
+  show('siteFoot', !on);
 }
 
 // Give the place up: nothing left here can rejoin as this player.
 function forgetPlace() {
+  if (urlCode() === placeCode) setUrlCode('');
   playerId = null;
   myPublicId = null;
+  placeCode = '';
   myCode = '';
   myPassword = '';
   $('pwInput').value = '';
@@ -135,6 +148,7 @@ function forgetPlace() {
 }
 
 function leaveGame(msg) {
+  const wasIn = joined;
   askLeave(false);
   joined = false;
   setJoining(false);
@@ -143,6 +157,9 @@ function leaveGame(msg) {
   show('conn', false);
   showGame(false);
   showLoginError(msg);
+  if (!wasIn) return;
+  scrollTo(0, 0);
+  if (msg) $('loginError').scrollIntoView({ block: 'nearest' });
 }
 
 socket.on('connect', () => {
@@ -155,8 +172,8 @@ socket.on('connect', () => {
   fetch('/config')
     .then((r) => r.json())
     .then((c) => {
-      if (playerId && myName && myCode && !c.requiresPassword && !joined && !joining) {
-        socket.emit('player:join', { playerId, name: myName, code: myCode });
+      if (playerId && myName && placeCode && !c.requiresPassword && !joined && !joining) {
+        socket.emit('player:join', { playerId, name: myName, code: placeCode });
       }
     })
     .catch(() => {});
@@ -173,8 +190,14 @@ socket.on('disconnect', () => {
   if (prev) render(prev);
 });
 
-socket.on('joinError', ({ reason, badCode }) => {
-  if (badCode) forgetPlace(); // that game is over; any other error keeps the place
+socket.on('joinError', ({ reason, badCode, code }) => {
+  // Only the end of the game itself costs the place in it: not a wrong password,
+  // and not a wrong code for some other game.
+  if (badCode && placeCode && (code || myCode) === placeCode) {
+    forgetPlace();
+    reason = 'That game is over.';
+    $('codeInput').value = myCode = urlCode(); // perhaps an invitation to a new one
+  }
   leaveGame(reason || 'Could not join.');
 });
 
@@ -224,7 +247,11 @@ socket.on('joined', ({ publicId, name, code } = {}) => {
   setJoining(false);
   myPublicId = publicId || null;
   if (name) myName = name;
-  setText('barCode', code || myCode);
+  placeCode = code || myCode;
+  myCode = placeCode;
+  sessionStorage.setItem('quizRoomCode', placeCode);
+  setUrlCode(placeCode);
+  setText('barCode', placeCode);
   showGame(true);
 });
 
@@ -252,14 +279,16 @@ function render(s) {
     picked = null;
     lockSent = false;
   }
+  const newPhase = newQuestion || !prev || prev.phase !== s.phase;
   // An update can remove the control that has focus; note it before drawing.
   const hadFocus = $('gameScreen').contains(document.activeElement);
 
   playSounds(s, team);
   setText(
     'teamHeading',
-    team ? 'You’re on ' + s.teams[team].name : waiting ? 'In the lobby' : 'Watching this match'
+    team ? s.teams[team].name : waiting ? 'In the lobby' : 'Watching this match'
   );
+  setText('teamPre', team ? 'You’re on ' : '');
   renderTeams(s, team, revealed);
   updateCountdown(s);
 
@@ -279,16 +308,43 @@ function render(s) {
     }
   }
 
+  // Each phase starts with its important part: the lobby, the team, the question
+  // and the winner are at the top. Updates within a phase leave the page alone.
+  if (newPhase) scrollTo(0, 0);
+
+  // Last, when nothing of the phase before is left on the page to be measured.
+  // Starts again for a new question; after that only shrinks, so nothing jumps.
+  if (s.phase === 'question') fitQuestion(s, team, !!team && !s.votes[team], newQuestion);
+
+  if (newPhase && s.phase === 'reveal' && revealed) showVerdict();
+
   announceChanges(s, team, newQuestion);
 
-  // Never take focus from something still on screen; only rescue lost focus.
+  // Never take focus from a control that is still there. Rescue lost focus, and
+  // let focus on the heading of the last phase move on to the new one.
   if (hadFocus) {
     const el = document.activeElement;
-    if (!el || el === document.body || !el.getClientRects().length) {
-      $(waiting ? 'lobbyTitle' : 'qtext').focus({ preventScroll: true });
-    }
+    const lost = !el || el === document.body || !el.getClientRects().length;
+    if (lost || (newPhase && el.tabIndex === -1)) focusHeading(s, waiting);
   }
   prev = s;
+}
+
+// The verdict comes after the answers. If it is off the screen, scroll just enough
+// to show it with its explanation, so the correct answer stays in view if it can.
+function showVerdict() {
+  if ($('verdict').getBoundingClientRect().bottom + 8 <= innerHeight) return;
+  const box = $('result').getBoundingClientRect();
+  scrollTo(0, scrollY + Math.min(box.bottom + 8 - innerHeight, box.top - 8));
+}
+
+function focusHeading(s, waiting) {
+  let el = $(waiting ? 'lobbyTitle' : s.phase === 'reveal' ? 'verdict' : 'qtext');
+  if (s.phase === 'gameover') {
+    el = $('outcome').querySelector('.winner-name');
+    el.tabIndex = -1;
+  }
+  el.focus({ preventScroll: true });
 }
 
 function playSounds(s, team) {
@@ -380,13 +436,13 @@ function renderQuestion(s, team, revealed) {
 
   show('actRow', s.phase === 'question');
   show('lockBtn', open);
-  if (s.phase === 'question') renderAction(s, team, open);
 
   show('result', revealed);
   if (revealed) {
     setText('verdict', verdictText(s, team));
     setText('why', q.explanation || '');
   }
+  teamsUi.wrapCode($('qpanel'));
 }
 
 function answerShell(tag, text, i) {
@@ -488,7 +544,128 @@ function svgIcon(id) {
   return svg;
 }
 
+// ---- Fit ---- the question, the answers and the lock bar on screen together.
+// Tighter spacing first, then smaller text (play.css keeps answers at 1rem or more).
+const FITS = [1, 0.8, 0.6, 0.4].map((room) => [room, 1]);
+for (let pct = 95; pct >= 35; pct -= 5) FITS.push([0.4, pct / 100]);
+let fitStep = 0;
+
+function fitQuestion(s, team, open, fresh) {
+  if (fresh) {
+    fitStep = 0;
+    moreSeen = false;
+  }
+  plainBar();
+  const panel = $('qpanel');
+  const act = $('actRow');
+  const fits = () => {
+    const end = $('qoptions').getBoundingClientRect().bottom + scrollY;
+    const gap = parseFloat(getComputedStyle(act).marginTop);
+    return end + gap + act.offsetHeight <= document.documentElement.clientHeight;
+  };
+  // The lock bar grows during a question: try its tallest contents too.
+  const picks = () => {
+    setText('lockBtn', 'Lock in D for the team');
+    setText('actHint', HINT_PICKED);
+    show('actHint', true);
+    show('actTime', secondsLeft() !== null);
+    show('warn', false);
+  };
+  const warns = () => {
+    setText('warnTime', '10 seconds left.');
+    setText('warnText', WARN_PICKED);
+    show('actHint', false);
+    show('actTime', false);
+    show('warn', true);
+  };
+  const states = !open ? [() => {}] : secondsLeft() === null ? [picks] : [picks, warns];
+  for (; ; fitStep++) {
+    panel.style.setProperty('--room', String(FITS[fitStep][0]));
+    panel.style.setProperty('--type', String(FITS[fitStep][1]));
+    const ok = states.every((state) => {
+      state();
+      return fits();
+    });
+    if (ok || fitStep === FITS.length - 1) break;
+  }
+  renderAction(s, team, open);
+}
+
+function refit(fresh) {
+  if (!prev || prev.phase !== 'question' || $('qpanel').hidden) return;
+  const team = myTeam(prev);
+  fitQuestion(prev, team, !!team && !prev.votes[team], fresh);
+}
+// Scrolling on a phone hides the address bar, which also resizes the window:
+// the text must not grow under the reader's finger.
+let fitWidth = innerWidth;
+addEventListener('resize', () => {
+  refit(innerWidth !== fitWidth || scrollY === 0);
+  fitWidth = innerWidth;
+});
+document.fonts.ready.then(() => refit(true));
+
+// ---- More answers below ---- a cue in the lock bar while it hides an answer,
+// gone for good once the player has scrolled to the last one.
+let moreSeen = false;
+let hiddenAnswers = [];
+
+// The bar as it is without the cue. The cue stays in the page, to keep its focus.
+function plainBar() {
+  $('actRow').removeAttribute('data-more');
+  $('moreBtn').style.position = 'absolute';
+}
+const answerEnd = (el) =>
+  Math.max(...[...el.children].map((part) => part.getBoundingClientRect().bottom));
+
+function updateMore() {
+  if (!$('actRow').getClientRects().length) return;
+  plainBar();
+  const top = $('actRow').getBoundingClientRect().top;
+  const before = hiddenAnswers;
+  hiddenAnswers = [...document.querySelectorAll('#qoptions .answer')].filter(
+    (el) => answerEnd(el) > top + 1
+  );
+  if (!hiddenAnswers.length && scrollY > 0) moreSeen = true;
+  const on = hiddenAnswers.length > 0 && !moreSeen;
+  const hadFocus = document.activeElement === $('moreBtn');
+  show('moreBtn', on);
+  $('moreBtn').style.position = '';
+  // The time left and "Locked in" stay readable next to the cue.
+  const beside = !$('warn').hidden || $('lockBtn').hidden;
+  if (on) $('actRow').setAttribute('data-more', beside ? 'beside' : 'instead');
+  else if (hadFocus) focusAnswer(before.find((el) => el.isConnected));
+}
+
+function focusAnswer(el) {
+  const target = (el && el.querySelector('input')) || el || $('qtext');
+  if (target === el) el.tabIndex = -1; // locked answers have nothing to focus
+  target.focus({ preventScroll: true });
+}
+
+$('moreBtn').onclick = () => {
+  const [first] = hiddenAnswers;
+  if (!first) return;
+  plainBar();
+  const last = hiddenAnswers[hiddenAnswers.length - 1].getBoundingClientRect().bottom;
+  const need = last + 8 - $('actRow').getBoundingClientRect().top;
+  // Never past the first hidden answer; if more is left, the cue stays.
+  scrollBy(0, Math.ceil(Math.min(need, first.getBoundingClientRect().top - 8)));
+  focusAnswer(first);
+  updateMore();
+};
+addEventListener('scroll', updateMore, { passive: true });
+
+const HINT_PICKED =
+  'Only you can see your pick. Has everyone had a say? Once locked, it can’t be changed.';
+const WARN_PICKED = 'Your pick only counts once it’s locked in.';
+
 function renderAction(s, team, open) {
+  drawAction(s, team, open);
+  updateMore();
+}
+
+function drawAction(s, team, open) {
   const ready = open && picked !== null && !lockSent && socket.connected;
   $('lockBtn').setAttribute('aria-disabled', String(!ready));
   setText(
@@ -506,12 +683,7 @@ function renderAction(s, team, open) {
   if (soon) {
     const left = secondsLeft();
     setText('warnTime', left + (left === 1 ? ' second left.' : ' seconds left.'));
-    setText(
-      'warnText',
-      picked !== null
-        ? 'Your pick only counts once it’s locked in.'
-        : 'Agree on an answer and lock it in.'
-    );
+    setText('warnText', picked !== null ? WARN_PICKED : 'Agree on an answer and lock it in.');
     return;
   }
   let hint;
@@ -519,8 +691,7 @@ function renderAction(s, team, open) {
   else if (!open) hint = 'Locked in. Waiting for ' + s.teams[other(team)].name + '.';
   else if (picked === null)
     hint = 'Talk it over first. One answer per team, and it can’t be changed.';
-  else
-    hint = 'Only you can see your pick. Has everyone had a say? Once locked, it can’t be changed.';
+  else hint = HINT_PICKED;
   setText('actHint', hint);
 }
 
