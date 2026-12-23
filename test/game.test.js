@@ -11,6 +11,11 @@ const { io } = require('socket.io-client');
 
 const ROOT = path.join(__dirname, '..');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Signing in hashes a password, which takes a while on a busy computer.
+async function until(fn, timeoutMs = 5000) {
+  const end = Date.now() + timeoutMs;
+  while (!fn() && Date.now() < end) await sleep(20);
+}
 
 function waitPort(port, timeoutMs = 8000) {
   return new Promise((resolve, reject) => {
@@ -364,7 +369,7 @@ describe('admin & super-admin authentication', () => {
       code = p && p.code;
     });
     host.sock.emit('admin:login', { username: 'host', password: 'hostpass1' });
-    await sleep(300);
+    await until(() => code);
     assert.match(String(code), /^\d{4}$/);
     host.sock.close();
   });
@@ -374,12 +379,12 @@ describe('admin & super-admin authentication', () => {
     let c1 = null;
     h1.sock.on('adminAuthOk', (p) => (c1 = p && p.code));
     h1.sock.emit('admin:login', { username: 'host', password: 'hostpass1' });
-    await sleep(300);
+    await until(() => c1);
     const h2 = connect(server.url);
     let c2 = null;
     h2.sock.on('adminAuthOk', (p) => (c2 = p && p.code));
     h2.sock.emit('admin:login', { username: 'host', password: 'hostpass1' });
-    await sleep(300);
+    await until(() => c2);
     assert.strictEqual(c1, c2, 'same admin gets the same room, not a new one');
     h1.sock.close();
     h2.sock.close();
