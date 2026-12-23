@@ -390,7 +390,7 @@ function registerSocketHandlers(io, manager) {
       const room = manager.get(c);
       if (!room) {
         badRoomCode(socket);
-        socket.emit('joinError', { reason: 'No game with that code', badCode: true });
+        socket.emit('joinError', { reason: 'No game with that code', badCode: true, code: c });
         return;
       }
       const res = room.engine.join(playerId, name);

@@ -14,10 +14,20 @@ let playerId = sessionStorage.getItem('quizPlayerId');
 localStorage.removeItem('quizPlayerId');
 localStorage.removeItem('quizRoomCode');
 let myName = localStorage.getItem('quizPlayerName') || '';
-let myCode = sessionStorage.getItem('quizRoomCode') || '';
-// a room code in the URL (?room=1234) wins and prefills the field
-const urlCode = new URLSearchParams(location.search).get('room');
-if (urlCode && /^\d{4}$/.test(urlCode)) myCode = urlCode;
+// The game this tab has a place in: kept only after a successful join, and
+// stronger than the address, which may still hold another code (?room=1234).
+let placeCode = sessionStorage.getItem('quizRoomCode') || '';
+function urlCode() {
+  const code = new URLSearchParams(location.search).get('room');
+  return code && /^\d{4}$/.test(code) ? code : '';
+}
+function setUrlCode(code) {
+  const url = new URL(location.href);
+  if (code) url.searchParams.set('room', code);
+  else url.searchParams.delete('room');
+  history.replaceState(null, '', url);
+}
+let myCode = placeCode || urlCode(); // the game to join
 
 let myPassword = ''; // kept in memory only, so a dropped connection can rejoin
 
@@ -89,7 +99,6 @@ $('joinForm').addEventListener('submit', (e) => {
   localStorage.setItem('quizPlayerName', name);
   playerId = playerId || uuid();
   sessionStorage.setItem('quizPlayerId', playerId);
-  sessionStorage.setItem('quizRoomCode', code);
   setJoining(true);
   // Without a connection yet, the 'connect' handler sends it.
   if (socket.connected) sendJoin();
@@ -125,8 +134,10 @@ function showGame(on) {
 
 // Give the place up: nothing left here can rejoin as this player.
 function forgetPlace() {
+  if (urlCode() === placeCode) setUrlCode('');
   playerId = null;
   myPublicId = null;
+  placeCode = '';
   myCode = '';
   myPassword = '';
   $('pwInput').value = '';
@@ -156,8 +167,8 @@ socket.on('connect', () => {
   fetch('/config')
     .then((r) => r.json())
     .then((c) => {
-      if (playerId && myName && myCode && !c.requiresPassword && !joined && !joining) {
-        socket.emit('player:join', { playerId, name: myName, code: myCode });
+      if (playerId && myName && placeCode && !c.requiresPassword && !joined && !joining) {
+        socket.emit('player:join', { playerId, name: myName, code: placeCode });
       }
     })
     .catch(() => {});
@@ -174,8 +185,14 @@ socket.on('disconnect', () => {
   if (prev) render(prev);
 });
 
-socket.on('joinError', ({ reason, badCode }) => {
-  if (badCode) forgetPlace(); // that game is over; any other error keeps the place
+socket.on('joinError', ({ reason, badCode, code }) => {
+  // Only the end of the game itself costs the place in it: not a wrong password,
+  // and not a wrong code for some other game.
+  if (badCode && placeCode && (code || myCode) === placeCode) {
+    forgetPlace();
+    reason = 'That game is over.';
+    $('codeInput').value = myCode = urlCode(); // perhaps an invitation to a new one
+  }
   leaveGame(reason || 'Could not join.');
 });
 
@@ -225,7 +242,11 @@ socket.on('joined', ({ publicId, name, code } = {}) => {
   setJoining(false);
   myPublicId = publicId || null;
   if (name) myName = name;
-  setText('barCode', code || myCode);
+  placeCode = code || myCode;
+  myCode = placeCode;
+  sessionStorage.setItem('quizRoomCode', placeCode);
+  setUrlCode(placeCode);
+  setText('barCode', placeCode);
   showGame(true);
 });
 
