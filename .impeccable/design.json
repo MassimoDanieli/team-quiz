@@ -114,7 +114,7 @@
   ],
   "narrative": {
     "northStar": "The Modern-Maths Primer",
-    "overview": "Two teams are two sets. Each circle closes when its team commits, and the answer appears where they overlap. Everything else is quiet: flat colour, ink outlines, large schoolbook lettering and plenty of room to read and talk.\n\nThis system covers the player screen (`public/play.css`). The host, big screen, admin, guide and technical pages still use the earlier look in `public/style.css` until they are moved over.",
+    "overview": "Two teams are two sets. Each circle closes when its team commits, and the answer appears where they overlap. Everything else is quiet: flat colour, ink outlines, large schoolbook lettering and plenty of room to read and talk.\n\nThis system covers every page: the player screen (`public/play.css`), and on top of it the big screen (`public/spectate.css`), the host and super-admin pages (`public/host.css`), and the guide and technical overview (`public/docs.css`).",
     "keyCharacteristics": [
       "The question is the largest thing on screen; score and time stay small.",
       "Flat and outlined, with no shadows for depth.",
@@ -146,6 +146,6 @@
   "designMdFingerprint": {
     "algorithm": "sha256",
     "normalization": "lf-v1",
-    "digest": "442e362af80845a92b6ba8a19d357f92b72d16dd12840a84885bbce71ac7d865"
+    "digest": "f9fb083e69498278ce96f1811503e4f08522be4cabc3446d840061c360c20277"
   }
 }

@@ -99,7 +99,7 @@ src/
   teamNames.js       funny team-name pool
   util.js            shuffle
 questions/           one JSON file per question set
-public/              player (index.html) and host (host.html) front-ends + style.css
+public/              player, host, big screen, admin and guide pages, with their styles
 test/                unit + integration tests
 infra/               Terraform (EC2 + nginx + HTTPS)
 ```
