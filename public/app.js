@@ -22,6 +22,7 @@ if (urlCode && /^\d{4}$/.test(urlCode)) myCode = urlCode;
 let myPassword = ''; // kept in memory only, so a dropped connection can rejoin
 
 let joined = false;
+let joining = false; // Join was pressed and the server has not answered yet
 let myPublicId = null;
 let prev = null; // last rendered state, to work out what changed
 let picked = null; // private selection, never sent before the lock
@@ -64,11 +65,13 @@ fetch('/config')
   .then((c) => show('pwWrap', c.requiresPassword))
   .catch(() => {});
 
-$('nameInput').value = myName;
-$('codeInput').value = myCode;
+// Keep what was typed while this script was still loading.
+$('nameInput').value ||= myName;
+$('codeInput').value ||= myCode;
 
 $('joinForm').addEventListener('submit', (e) => {
   e.preventDefault();
+  if (joining) return;
   const name = $('nameInput').value.trim();
   const code = $('codeInput').value.trim();
   if (!/^\d{4}$/.test(code)) {
@@ -87,8 +90,23 @@ $('joinForm').addEventListener('submit', (e) => {
   playerId = playerId || uuid();
   sessionStorage.setItem('quizPlayerId', playerId);
   sessionStorage.setItem('quizRoomCode', code);
-  socket.emit('player:join', { playerId, name, password: myPassword, code });
+  setJoining(true);
+  // Without a connection yet, the 'connect' handler sends it.
+  if (socket.connected) sendJoin();
 });
+
+function sendJoin() {
+  socket.emit('player:join', { playerId, name: myName, password: myPassword, code: myCode });
+}
+
+function setJoining(on) {
+  if (joining === on) return;
+  joining = on;
+  setText('joinBtn', on ? 'Connecting…' : 'Join');
+  if (on) $('joinBtn').setAttribute('aria-disabled', 'true');
+  else $('joinBtn').removeAttribute('aria-disabled');
+  if (on) announce('Connecting…');
+}
 
 function showLoginError(msg, field) {
   $('loginError').textContent = msg;
@@ -121,6 +139,7 @@ function forgetPlace() {
 function leaveGame(msg) {
   askLeave(false);
   joined = false;
+  setJoining(false);
   prev = null;
   stopClock();
   show('conn', false);
@@ -129,19 +148,24 @@ function leaveGame(msg) {
 }
 
 socket.on('connect', () => {
-  if (joined) {
-    socket.emit('player:join', { playerId, name: myName, password: myPassword, code: myCode });
+  if (joining) showLoginError(''); // it may say that the game can't be reached
+  if (joined || joining) {
+    sendJoin();
     return;
   }
   // After a reload: rejoin only if this tab has a place, and no password is needed.
   fetch('/config')
     .then((r) => r.json())
     .then((c) => {
-      if (playerId && myName && myCode && !c.requiresPassword && !joined) {
+      if (playerId && myName && myCode && !c.requiresPassword && !joined && !joining) {
         socket.emit('player:join', { playerId, name: myName, code: myCode });
       }
     })
     .catch(() => {});
+});
+
+socket.on('connect_error', () => {
+  if (joining) setText('loginError', 'Can’t reach the game yet. Still trying…');
 });
 
 socket.on('disconnect', () => {
@@ -199,6 +223,7 @@ socket.on('joined', ({ publicId, name, code } = {}) => {
   }
   lockSent = false;
   joined = true;
+  setJoining(false);
   myPublicId = publicId || null;
   if (name) myName = name;
   setText('barCode', code || myCode);
@@ -613,4 +638,12 @@ function tick() {
   } else if (passed(30)) {
     announce('30 seconds left.');
   }
+}
+
+// ---- Ready ---- Join may have been pressed while this script was loading.
+window.earlyJoin.appReady = true;
+if (window.earlyJoin.tapped) {
+  setText('joinBtn', 'Join');
+  $('joinBtn').removeAttribute('aria-disabled');
+  $('joinForm').requestSubmit();
 }
