@@ -107,7 +107,7 @@ summary { font-weight: 700; font-size: 1.1875rem; cursor: pointer; }
   .host .bar nav { order: 1; flex: 1 0 100%; gap: 0 1rem; font-size: 0.9375rem; }
   .admin-page .pair { grid-template-columns: 1fr; }
   .admin-page :is(th, td) { padding-right: 0.5rem; }
-  #adminList tr { display: grid; grid-template-columns: minmax(0, 1fr) 6rem 4rem; border-bottom: 2px solid var(--rule); }
+  #adminList tr { display: grid; grid-template-columns: minmax(0, 1fr) 6.75rem 4rem; border-bottom: 2px solid var(--rule); }
   #adminList thead tr { border-color: var(--ink); align-items: end; }
   #adminList :is(th, td) { border: 0; }
   #adminList td:last-child { grid-column: 1 / -1; padding-top: 0; }
