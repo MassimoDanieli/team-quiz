@@ -120,7 +120,7 @@ Questions over 80 characters use 84% of the question size. After the reveal the 
 - No page scrolls sideways. Code names of 16 characters or more go to a new line whole, and break before a dot, a bracket or a capital, or after an underscore or a slash, only when they are longer than the line.
 - Every new phase starts with its important part on screen: lobby, team, question, verdict, final result. Updates within a phase never move the page.
 - At the reveal, the question, the answers, the verdict and the explanation are on screen together wherever they fit. Where they don't, the page scrolls past the question but never past the correct answer, and "Explanation below" leads to the rest (`test/reveal.test.js`).
-- First picks must fit as well as the game without them (`test/first-picks-fit-*.test.js`). Under 68.75rem the step or the counts take the place of the topic line ("First picks: A 1, B 2, C 0, D 1"), and the line at the reveal sits beside the verdict. From 68.75rem the counts are beside the answers. Each step starts at the top with nothing selected.
+- First picks must fit as well as the game without them (`test/first-picks-fit-*.test.js`). Under 68.75rem the step or the counts take the place of the topic line ("First picks: A 1, B 2, C 0, D 1"), and the line at the reveal sits beside the verdict. From 68.75rem the counts are beside the answers, and the topic line starts with the step: "First picks", then "Team answer". Each step starts at the top with nothing selected.
 - The signature is the quietest thing on a page: footer text, right end, own line on phones, hidden while a question is open. On the big screen it shows only with the final result.
 
 ### Big screen

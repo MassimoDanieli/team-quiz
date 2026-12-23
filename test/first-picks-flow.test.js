@@ -195,6 +195,35 @@ describe('first picks, played', { skip }, () => {
     assert.strictEqual(await text('firstLong'), line);
   });
 
+  test('in wide windows the topic line starts with the step', async () => {
+    const { others, rivals } = await game(5, 3);
+    const { topic, difficulty } = state.current;
+    const rest = [topic, difficulty, 'question 1'].filter(Boolean).join(' · ');
+    const lineIs = (line) => until(async () => (await text('qmeta')) === line, line);
+    const only = async (id, other) =>
+      assert.deepStrictEqual([await shown(id), await shown(other)], [true, false]);
+    const width = (w) =>
+      send('Emulation.setDeviceMetricsOverride', {
+        width: w,
+        height: 720,
+        deviceScaleFactor: 1,
+        mobile: false
+      });
+    for (const [step, next] of [
+      ['First picks', () => host.emit('host:startDiscussion', { question: 1 })],
+      ['Team answer', () => host.emit('host:reveal')]
+    ]) {
+      await lineIs(step + ' · ' + rest);
+      await only('qmeta', 'stepLine');
+      await width(1099); // the line of the step itself takes its place
+      await only('stepLine', 'qmeta');
+      await width(1280);
+      if (step === 'First picks') pickAll([...others, ...rivals].slice(0, 2), 1);
+      next();
+    }
+    await lineIs(rest); // the reveal is not a step
+  });
+
   test('selected but not saved when the time is up: not counted, and it says so', async () => {
     const { mine } = await game(5, 3);
     assert.match(await text('actHint'), /only 3 of you, your team may guess/);

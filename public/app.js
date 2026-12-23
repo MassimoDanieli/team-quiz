@@ -589,9 +589,11 @@ function renderQuestion(s, team, revealed) {
   $('qpanel').toggleAttribute('data-step', !!s.step || !!first);
   show('stepLine', !!s.step);
   if (s.step) setText('stepLine', stepText(s, team));
+  // Seen in wide windows, where the two steps would otherwise look much the same.
+  const step = { think: 'First picks', discuss: 'Team answer' }[s.step];
   setText(
     'qmeta',
-    [q.topic, q.difficulty, 'question ' + s.questionNumber].filter(Boolean).join(' · ')
+    [step, q.topic, q.difficulty, 'question ' + s.questionNumber].filter(Boolean).join(' · ')
   );
   setText('qtext', q.text);
   $('qtext').toggleAttribute('data-long', q.text.length > 80);

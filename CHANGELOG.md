@@ -11,6 +11,8 @@ from an older version of the technical overview.
   teams talk. Each team then sees how many of them chose each answer, without names, talks,
   and locks in one answer as before. Picking takes up to 45 seconds; the host can set 10 to
   120, or start the discussion early. The question's own time starts with the discussion.
+  In wide windows the line above the question starts with the step: "First picks" or
+  "Team answer".
 - At the reveal, a line says how many had the right answer before the team talked. The host,
   the big screen and the other team see it only when at least four people picked, and read
   "Fewer than 2" in place of 0 or 1. It never shows who.
