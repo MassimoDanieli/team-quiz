@@ -85,21 +85,9 @@ app.get('/config', (req, res) =>
   })
 );
 
-// Lightweight health check for monitoring / load-balancer probes.
-app.get('/healthz', (req, res) =>
-  res.json({
-    status: 'ok',
-    uptime: Math.round(process.uptime()),
-    sets: order.length,
-    rooms: manager.count(),
-    admins: admins.list().length,
-    players: manager.list().reduce((n, r) => n + r.players, 0),
-    // Which pod answered, and whether shared state is on. Invaluable when
-    // debugging room affinity: hit /healthz repeatedly and watch the id change.
-    replica: process.env.HOSTNAME || 'single',
-    redis: redis.enabled()
-  })
-);
+// Lightweight health check for monitoring / load-balancer probes. It is public,
+// so it says nothing about the games or accounts; the startup log has the details.
+app.get('/healthz', (req, res) => res.json({ status: 'ok' }));
 
 // ---- Realtime ----
 const server = http.createServer(app);

@@ -158,12 +158,6 @@ REDIS_URL=redis://redis:6379
 docker compose --profile redis up -d --scale app=2
 ```
 
-Check which replica answered, and that shared state is on:
-
-```bash
-curl -s localhost:3000/healthz | jq '.replica, .redis, .admins'
-```
-
 Run the Redis backend tests (skipped by default):
 
 ```bash

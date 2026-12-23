@@ -299,7 +299,7 @@ describe('game logic', () => {
     p.sock.close();
   });
 
-  test('/healthz reports ok', async () => {
+  test('/healthz says ok, and nothing about games or accounts', async () => {
     const body = await new Promise((res) => {
       http.get(server.url + '/healthz', (r) => {
         let d = '';
@@ -307,8 +307,7 @@ describe('game logic', () => {
         r.on('end', () => res(JSON.parse(d)));
       });
     });
-    assert.strictEqual(body.status, 'ok');
-    assert.ok(body.sets >= 1);
+    assert.deepStrictEqual(body, { status: 'ok' });
   });
 });
 

@@ -52,7 +52,7 @@ Environment variables:
 - **Security headers** via Helmet (CSP, HSTS, X-Frame-Options, nosniff, no `X-Powered-By`).
 - **Per-socket rate limiting**: excess events are dropped and flooding sockets disconnected.
 - **Input validation**: player ids, names (sanitised, length-capped) and answers are checked server-side; Socket.IO frame size is capped.
-- **`GET /healthz`** returns a small JSON status for monitoring / load-balancer probes.
+- **`GET /healthz`** returns `{"status":"ok"}` for monitoring / load-balancer probes, and nothing else.
 - **Graceful shutdown** on SIGTERM/SIGINT (drains connections, then exits).
 - **Structured logging** with pino (JSON; pipe through `pino-pretty` locally if you like).
 

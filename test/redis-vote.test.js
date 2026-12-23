@@ -51,6 +51,10 @@ describe('votes with Redis on', { skip }, () => {
   const servers = [];
   const socks = [];
 
+  // Connections to this test's own database: each server adds some.
+  const redisClients = async () =>
+    (await raw.client('LIST')).split('\n').filter((l) => / db=15 /.test(l)).length;
+
   const clearKeys = async () => {
     const keys = await raw.keys('quiz:*');
     if (keys.length) await raw.del(...keys);
@@ -71,6 +75,7 @@ describe('votes with Redis on', { skip }, () => {
     ]);
     for (const name of ['a', 'b']) {
       const port = await freePort();
+      const before = await redisClients();
       const adminsFile = path.join(dir, name + '-admins.json');
       fs.writeFileSync(adminsFile, admins);
       const proc = spawn('node', ['server.js'], {
@@ -91,8 +96,8 @@ describe('votes with Redis on', { skip }, () => {
       await until(
         async () => {
           try {
-            const health = await (await fetch(server.url + '/healthz')).json();
-            return health.redis === true;
+            const { ok } = await fetch(server.url + '/healthz');
+            return ok && (await redisClients()) > before;
           } catch {
             return false;
           }
