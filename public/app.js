@@ -38,6 +38,11 @@ let prev = null; // last rendered state, to work out what changed
 history.scrollRestoration = 'manual'; // render() decides what to show first
 let picked = null; // private selection, never sent before the lock
 let lockSent = false;
+// First picks. Saved on the server until the step ends, for this player only.
+let savedPick = null;
+let pickSent = false;
+let pickLost = false; // the step ended before the last one was saved
+let joinPick; // what the server still had after a refresh
 let answersDrawn = '';
 
 const $ = (id) => document.getElementById(id);
@@ -301,13 +306,15 @@ $('inviteGo').onclick = () => {
   socket.emit('player:join', { playerId, name: myName, password: myPassword, code });
 };
 
-socket.on('joined', ({ publicId, name, code } = {}) => {
+socket.on('joined', ({ publicId, name, code, pick = null } = {}) => {
   if (!$('conn').hidden) {
     show('conn', false);
     announce('Connected again.');
   }
   const before = placeCode;
   lockSent = false;
+  pickSent = false;
+  joinPick = pick;
   joined = true;
   setJoining(false);
   myPublicId = publicId || null;
@@ -337,7 +344,25 @@ socket.on('state', (s) => {
   if (joined) render(s);
 });
 
+// The server's answer to a first pick.
+socket.on('pick', ({ question, saved, answer }) => {
+  if (!prev || prev.questionNumber !== question) return;
+  pickSent = false;
+  if (saved) {
+    savedPick = answer;
+    announce('Pick saved: ' + KEYS[answer] + '.');
+  }
+  if (prev.phase === 'question') renderAction(prev, myTeam(prev), isOpen(prev, myTeam(prev)));
+});
+
 // ---- Rendering ----
+// Something to choose here: a first pick, or then the team's answer.
+function isOpen(s, team) {
+  return s.phase === 'question' && !!team && !s.votes[team] && !isAlone(s, team);
+}
+// Alone in the team there is nobody to pick apart from.
+const isAlone = (s, team) => s.step === 'think' && !!team && s.progress[team].of < 2;
+
 function myTeam(s) {
   const me = s.players.find((p) => p.id === myPublicId);
   return me ? me.team : null;
@@ -356,8 +381,26 @@ function render(s) {
   if (newQuestion) {
     picked = null;
     lockSent = false;
+    savedPick = null;
+    pickSent = false;
+    pickLost = false;
   }
-  const newPhase = newQuestion || !prev || prev.phase !== s.phase;
+  // From picking alone to talking: a fresh start, with nothing selected.
+  const newStep = s.phase === 'question' && !newQuestion && prev.step !== s.step;
+  if (newStep) {
+    pickLost = picked !== null && picked !== savedPick;
+    picked = null;
+    savedPick = null;
+    pickSent = false;
+  }
+  if (joinPick !== undefined) {
+    if (s.step === 'think') {
+      savedPick = joinPick;
+      if (picked === null) picked = joinPick;
+    }
+    joinPick = undefined;
+  }
+  const newPhase = newQuestion || newStep || !prev || prev.phase !== s.phase;
   // An update can remove the control that has focus; note it before drawing.
   const hadFocus = focusNext || $('gameScreen').contains(document.activeElement);
   focusNext = false;
@@ -393,7 +436,7 @@ function render(s) {
 
   // Last, when nothing of the phase before is left on the page to be measured.
   // Starts again for a new question; after that only shrinks, so nothing jumps.
-  if (s.phase === 'question') fitQuestion(s, team, !!team && !s.votes[team], newQuestion);
+  if (s.phase === 'question') fitQuestion(s, team, isOpen(s, team), newQuestion || newStep);
 
   if (s.phase === 'reveal' && revealed) {
     if (newPhase) showReveal();
@@ -402,7 +445,7 @@ function render(s) {
   if (s.phase !== 'reveal') show('whyMore', false);
   if (s.phase === 'gameover') sizeQuestion(0); // the result is read by scrolling
 
-  announceChanges(s, team, newQuestion);
+  announceChanges(s, team, newQuestion, newStep);
 
   // Never take focus from a control that is still there. Rescue lost focus, and
   // let focus on the heading of the last phase move on to the new one.
@@ -482,6 +525,16 @@ function playSounds(s, team) {
 function renderLobby(s, team) {
   const drawn = s.phase === 'ready';
   setText('winTarget', teamsUi.winRule(s));
+  show('rulePick', !!s.pickFirst);
+  if (s.pickFirst) {
+    setText(
+      'rulePick',
+      'First, everyone picks an answer alone, in ' +
+        s.pickSeconds +
+        ' seconds. Then your team sees how many chose each answer, not who. ' +
+        'In a small team, or if you all pick the same, others can still work it out.'
+    );
+  }
   setText(
     'lobbyTitle',
     !drawn
@@ -530,8 +583,12 @@ function renderTeams(s, team, revealed) {
 function renderQuestion(s, team, revealed) {
   const q = s.current;
   const own = typeof s.ownVote === 'number' ? s.ownVote : null;
-  const open = s.phase === 'question' && !!team && !s.votes[team];
+  const open = isOpen(s, team);
+  const first = revealed && team && s.first ? s.first[team] : null;
 
+  $('qpanel').toggleAttribute('data-step', !!s.step || !!first);
+  show('stepLine', !!s.step);
+  if (s.step) setText('stepLine', stepText(s, team));
   setText(
     'qmeta',
     [q.topic, q.difficulty, 'question ' + s.questionNumber].filter(Boolean).join(' · ')
@@ -549,11 +606,13 @@ function renderQuestion(s, team, revealed) {
     own,
     revealed,
     s.teams.A.name,
-    s.teams.B.name
+    s.teams.B.name,
+    s.step,
+    s.counts
   ]);
   if (key !== answersDrawn) {
     answersDrawn = key;
-    $('qoptions').replaceChildren(open ? openAnswers(q) : closedAnswers(s, team, own, revealed));
+    $('qoptions').replaceChildren(open ? openAnswers(s) : closedAnswers(s, team, own, revealed));
   }
 
   show('actRow', s.phase === 'question');
@@ -563,8 +622,58 @@ function renderQuestion(s, team, revealed) {
   if (revealed) {
     setText('verdict', verdictText(s, team));
     setText('why', q.explanation || '');
+    show('firstLine', !!first);
+    $('verdictRow').toggleAttribute('data-first', !!first);
+    if (first) {
+      const locked = !!s.teamVotes && typeof s.teamVotes[team] === 'number';
+      setText('firstLong', teamsUi.firstStory(first, s.lastReveal.results[team], locked));
+      setText('firstShort', teamsUi.firstShort(first));
+    }
   }
   teamsUi.wrapCode($('qpanel'));
+}
+
+// ---- First picks ----
+// The line above the question, in narrow windows.
+function stepText(s, team) {
+  if (s.step === 'think') {
+    if (isAlone(s, team)) return 'Time to think';
+    if (!team) return 'First picks';
+    const { picked: n, of } = s.progress[team];
+    return 'First picks · ' + n + ' of ' + of + ' have picked';
+  }
+  return countsText(s) || 'Discussion';
+}
+function countsText(s) {
+  const c = s.counts;
+  if (!c || c.alone) return '';
+  if (c.total === 0) return 'First picks: none';
+  if (!c.by) return 'First picks: only one, so not shown';
+  return 'First picks: ' + c.by.map((n, i) => KEYS[i] + ' ' + n).join(', ');
+}
+function countTag(s, i) {
+  const el = document.createElement('span');
+  el.className = 'count';
+  el.textContent = teamsUi.plural(s.counts.by[i], 'pick');
+  return el;
+}
+function thinkHint(s, team) {
+  const { of } = s.progress[team];
+  if (of === 2)
+    return 'Pick on your own first. With only 2 of you, your teammate will know your pick.';
+  if (of === 3)
+    return 'Pick on your own first. With only 3 of you, your team may guess who picked what.';
+  return 'Pick on your own first. Your team sees how many chose each answer, not who.';
+}
+function talkHint(c) {
+  if (pickLost)
+    return 'The step ended before your last pick was saved. Talk it over, then lock in an answer.';
+  if (!c || c.alone) return 'Choose your answer and lock it in. Once locked, it can’t be changed.';
+  if (c.total === 0)
+    return 'Nobody picked. Talk it over from the start, then lock in one answer for the team.';
+  if (c.total === 1)
+    return 'Only one person picked, so it isn’t shown. Talk it over, then lock in one answer.';
+  return 'Talk it over. Then one of you locks in the team’s answer. It can’t be changed.';
 }
 
 function answerShell(tag, text, i) {
@@ -591,11 +700,12 @@ function answerList(tag, q) {
   return list;
 }
 
-function openAnswers(q) {
+function openAnswers(s) {
+  const q = s.current;
   const set = document.createElement('fieldset');
   const legend = document.createElement('legend');
   legend.className = 'sr';
-  legend.textContent = 'Your team’s answer';
+  legend.textContent = s.step === 'think' ? 'Your own pick' : 'Your team’s answer';
   const list = answerList('div', q);
   q.options.forEach((opt, i) => {
     const label = answerShell('label', opt, i);
@@ -609,6 +719,7 @@ function openAnswers(q) {
       if (prev) renderAction(prev, myTeam(prev), true);
     };
     label.prepend(input);
+    if (s.counts && s.counts.by) label.append(countTag(s, i));
     list.append(label);
   });
   set.append(legend, list);
@@ -638,6 +749,7 @@ function closedAnswers(s, team, own, revealed) {
       li.classList.add('locked');
       tags.push(['i-lock', 'Your team’s answer']);
     }
+    if (s.counts && s.counts.by) li.append(countTag(s, i));
     if (tags.length) {
       const box = document.createElement('span');
       box.className = 'tags';
@@ -685,9 +797,10 @@ function fitQuestion(s, team, open, fresh) {
     return end + gap + act.offsetHeight <= document.documentElement.clientHeight;
   };
   // The lock bar grows during a question: try its tallest contents too.
+  const thinking = s.step === 'think';
   const picks = () => {
-    setText('lockBtn', 'Lock in D for the team');
-    setText('actHint', HINT_PICKED);
+    setText('lockBtn', thinking ? 'Change my pick to D' : 'Lock in D for the team');
+    setText('actHint', thinking ? thinkHint(s, team) : HINT_PICKED);
     show('actHint', true);
     show('actTime', secondsLeft() !== null);
     show('warn', false);
@@ -699,7 +812,14 @@ function fitQuestion(s, team, open, fresh) {
     show('actTime', false);
     show('warn', true);
   };
+  const chooses = () => {
+    picks();
+    setText('lockBtn', CHOOSE);
+    setText('actHint', talkHint(s.counts));
+  };
   const states = !open ? [() => {}] : secondsLeft() === null ? [picks] : [picks, warns];
+  if (open && s.step === 'discuss') states.push(chooses);
+  if (isAlone(s, team)) states.push(() => drawAction(s, team, open));
   for (; ; fitStep++) {
     sizeQuestion(fitStep);
     const ok = states.every((state) => {
@@ -719,7 +839,7 @@ function refit(fresh) {
   }
   if (prev.phase !== 'question') return;
   const team = myTeam(prev);
-  fitQuestion(prev, team, !!team && !prev.votes[team], fresh);
+  fitQuestion(prev, team, isOpen(prev, team), fresh);
 }
 // Scrolling on a phone hides the address bar, which also resizes the window:
 // the text must not grow under the reader's finger.
@@ -783,6 +903,11 @@ addEventListener('scroll', updateMore, { passive: true });
 
 const HINT_PICKED =
   'Only you can see your pick. Has everyone had a say? Once locked, it can’t be changed.';
+const HINT_CHOSEN =
+  'Only you see your choice. Has everyone had a say? Once locked, it can’t be changed.';
+const HINT_ALONE =
+  'You’re on your own in this team, so there’s no first pick. Use this time to think.';
+const CHOOSE = 'Choose the team’s answer';
 const WARN_PICKED = 'Your pick only counts once it’s locked in.';
 
 function renderAction(s, team, open) {
@@ -790,7 +915,38 @@ function renderAction(s, team, open) {
   updateMore();
 }
 
+// While everyone picks alone: the same bar, for this player's own pick.
+function drawPick(s, team) {
+  const saved = savedPick !== null && picked === savedPick;
+  const ready = picked !== null && !saved && !pickSent && socket.connected;
+  $('lockBtn').setAttribute('aria-disabled', String(!ready));
+  let label = 'Pick an answer';
+  if (pickSent) label = 'Saving…';
+  else if (saved) label = 'Pick saved: ' + KEYS[picked];
+  else if (savedPick !== null) label = 'Change my pick to ' + KEYS[picked];
+  else if (picked !== null) label = 'Save my pick: ' + KEYS[picked];
+  setText('lockBtn', label);
+  const soon = !saved && !pickSent && secondsLeft() <= 10;
+  show('warn', soon);
+  show('actHint', !soon);
+  show('actTime', !soon);
+  if (soon) {
+    const left = secondsLeft();
+    setText('warnTime', left + (left === 1 ? ' second left.' : ' seconds left.'));
+    setText(
+      'warnText',
+      picked !== null ? 'Your pick only counts once it’s saved.' : 'Pick an answer and save it.'
+    );
+    return;
+  }
+  setText(
+    'actHint',
+    saved ? 'Saved. You can still change it until this step ends.' : thinkHint(s, team)
+  );
+}
+
 function drawAction(s, team, open) {
+  if (open && s.step === 'think') return drawPick(s, team);
   const ready = open && picked !== null && !lockSent && socket.connected;
   $('lockBtn').setAttribute('aria-disabled', String(!ready));
   setText(
@@ -798,7 +954,9 @@ function drawAction(s, team, open) {
     lockSent
       ? 'Locking in…'
       : picked === null
-        ? 'Pick an answer'
+        ? s.step
+          ? CHOOSE
+          : 'Pick an answer'
         : 'Lock in ' + KEYS[picked] + ' for the team'
   );
   const soon = open && !lockSent && secondsLeft() !== null && secondsLeft() <= 10;
@@ -813,7 +971,9 @@ function drawAction(s, team, open) {
   }
   let hint;
   if (!team) hint = 'You are watching this round. You’ll get a team at the next draw.';
+  else if (isAlone(s, team)) hint = HINT_ALONE;
   else if (!open) hint = 'Locked in. Waiting for ' + s.teams[other(team)].name + '.';
+  else if (s.step) hint = picked === null ? talkHint(s.counts) : HINT_CHOSEN;
   else if (picked === null)
     hint = 'Talk it over first. One answer per team, and it can’t be changed.';
   else hint = HINT_PICKED;
@@ -822,6 +982,12 @@ function drawAction(s, team, open) {
 
 $('lockBtn').onclick = () => {
   if ($('lockBtn').getAttribute('aria-disabled') === 'true' || !prev) return;
+  if (prev.step === 'think') {
+    pickSent = true;
+    socket.emit('player:pick', { answer: picked, question: prev.questionNumber });
+    renderAction(prev, myTeam(prev), true);
+    return;
+  }
   lockSent = true;
   socket.emit('team:vote', { answer: picked, question: prev.questionNumber });
   renderAction(prev, myTeam(prev), true);
@@ -844,7 +1010,7 @@ function outcomeText(s, team) {
   return 'Match over. ' + who + ', ' + w.score + '–' + l.score + '.';
 }
 
-function announceChanges(s, team, newQuestion) {
+function announceChanges(s, team, newQuestion, newStep) {
   if (!prev) {
     if (s.phase !== 'question') return;
   } else if (s.phase === 'ready' && (prev.phase !== 'ready' || myTeam(prev) !== team)) {
@@ -855,6 +1021,13 @@ function announceChanges(s, team, newQuestion) {
 
   if (newQuestion) {
     announce('Question ' + s.questionNumber + '. ' + s.current.text);
+    if (s.step === 'think' && isOpen(s, team)) announce('Pick your own answer first.');
+    return;
+  }
+  if (newStep) {
+    if (pickLost) announce('The step ended before your last pick was saved.');
+    const counts = countsText(s);
+    announce((counts ? counts + '. ' : '') + 'Now talk it over with your team.');
     return;
   }
   if (!prev) return;
@@ -880,6 +1053,7 @@ function announceChanges(s, team, newQuestion) {
         s.current.options[c] +
         '. ' +
         (team ? verdictText(s, team) + '. ' : '') +
+        ($('firstLine').hidden ? '' : $('firstLong').textContent + ' ') +
         (s.current.explanation || '') +
         ' ' +
         (over ? '' : scoreLine(s))
@@ -921,7 +1095,7 @@ function tick() {
   setText('actTime', clock);
   if (before === null || !prev || prev.phase !== 'question') return;
   const team = myTeam(prev);
-  const open = !!team && !prev.votes[team];
+  const open = isOpen(prev, team);
   const passed = (n) => before > n && left <= n;
   if (left <= 10) renderAction(prev, team, open);
   if (passed(10)) {
