@@ -218,6 +218,27 @@ label.answer:has(:checked) { box-shadow: inset 0 0 0 4px var(--ink); }
 label.answer:has(:checked) .key { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 label.answer:has(:focus-visible) { outline: 4px solid var(--ink); outline-offset: 3px; }
 
+/* First picks: how many chose each answer, beside it where there is room. In
+   narrow windows the line above the question says it, in the topic's place, so
+   the answers stay as large as without it. */
+.count { flex: none; font-size: max(1rem, 0.72em); font-weight: 700; white-space: nowrap; }
+.first-line { font-size: calc(var(--body) * 1.1); }
+.fit .first-line { font-size: max(1rem, calc(var(--body) * 1.1 * var(--type, 1))); line-height: 1.3; }
+.verdict-row[data-first] { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 1rem; }
+@media (min-width: 68.75rem) {
+  .step-line, .first-line .short { display: none; }
+  .first-line { flex-basis: 100%; }
+  .answers[data-short] .answer:has(> .count) .txt { flex-basis: calc(100% - 9em); }
+}
+/* The line costs the explanation as little room as possible. */
+@media (max-height: 39.99rem) {
+  .verdict-row[data-first] > * { line-height: 1.2; }
+  .fit .verdict-row[data-first] + #why { margin-top: 0; }
+}
+@media (max-width: 68.74rem) {
+  .count, .first-line .long, [data-step] #qmeta, [data-tight] #qmeta { display: none; }
+}
+
 /* closed: locked, then revealed */
 .answer.locked { background: var(--ink); color: var(--paper); }
 .answer.correct { background: var(--right); border: 8px double var(--ink); }

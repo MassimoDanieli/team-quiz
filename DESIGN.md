@@ -120,6 +120,7 @@ Questions over 80 characters use 84% of the question size. After the reveal the 
 - No page scrolls sideways. Code names of 16 characters or more go to a new line whole, and break before a dot, a bracket or a capital, or after an underscore or a slash, only when they are longer than the line.
 - Every new phase starts with its important part on screen: lobby, team, question, verdict, final result. Updates within a phase never move the page.
 - At the reveal, the question, the answers, the verdict and the explanation are on screen together wherever they fit. Where they don't, the page scrolls past the question but never past the correct answer, and "Explanation below" leads to the rest (`test/reveal.test.js`).
+- First picks must fit as well as the game without them (`test/first-picks-fit-*.test.js`). Under 68.75rem the step or the counts take the place of the topic line ("Q3 · First picks: A 1, B 2, C 0, D 1"), with as much of "Question 3" as fits on that one line. The line at the reveal sits beside the verdict, and the topic line goes only if the reveal wouldn't fit with it. From 68.75rem the counts are beside the answers, and the topic line starts with the step: "First picks", then "Team answer". Each step starts at the top with nothing selected.
 - The signature is the quietest thing on a page: footer text, right end, own line on phones, hidden while a question is open. On the big screen it shows only with the final result.
 
 ### Big screen
@@ -127,11 +128,13 @@ Questions over 80 characters use 84% of the question size. After the reveal the 
 - `--fit` scales the question side from 1.25 down to 0.5 and takes the largest size that fits. Name lists too long even at 0.5 end in "and 12 more".
 - The team column keeps a fixed size: names at 1.8u, score and clock at 3.6u. Long team names shrink the circles, never the score or clock.
 - Under 60rem wide or 30rem tall (small or zoomed-in windows) it stacks and scrolls like the player screen.
+- With first picks on, the team column shows who is ready ("3 of 5 picked"). The lines at the reveal go on the question side, below the explanation, because the team column can't grow.
 - After the match the recap shows one question at a time, with buttons or the arrow keys.
 
 ### Host panel
 - Denser: body 1rem, question 1.5rem, answers 1.0625rem. From 64rem wide, the running match is on the left and the settings are on the right.
 - One main button per phase, always in the same place: Draw teams, Start game, Next question, Play again. During a question it is an outlined "Reveal now", because the answer normally shows by itself, and it asks first if a team is still talking. It ignores clicks for 0.7 seconds after a phase change, so a late click can't skip a step.
+- While people pick alone, the main button is an outlined "Start discussion", with a smaller "Reveal now…" beside it that always asks first.
 - The correct answer stays hidden behind "Show answer" on every new question, so the window can be shared in a call.
 - Actions that end or erase something sit in their own dashed red block, end in "…", and ask for confirmation beside the button, with the focus on Cancel.
 
@@ -152,6 +155,9 @@ Circles carry identity: team sets, answer letters and lobby names. Blocks have g
 - **Correct:** green, double ink border, tick, "Correct answer".
 - **Wrong:** pale red, dashed red border, cross, and who chose it.
 
+### First picks
+How many chose each answer, in words and never as a bar, a percentage or a name. All counts look the same, so none reads as the winner. The line at the reveal only counts: it never says or suggests why a team changed its mind.
+
 ### Buttons
 Solid ink with white text. Unavailable buttons lose their fill and get a dashed outline, and stay focusable.
 
@@ -159,7 +165,7 @@ Solid ink with white text. Unavailable buttons lose their fill and get a dashed 
 A small white button with a down arrow, inside the lock bar, shown only while the bar hides part of an answer (small phones, mostly held sideways). It takes the place of the hint, so the bar doesn't grow and nothing moves. Pressing it scrolls down and puts the focus on the first hidden answer, without selecting it. Once the player has scrolled to the last answer it stays away until the next question.
 
 ### Time warning
-For the last 10 seconds, only while the team hasn't locked: a white box with a 4px ink outline, a clock and the seconds left, next to the lock button. It comes with one soft note that follows the sound setting. It never flashes.
+For the last 10 seconds, only while the team hasn't locked: a white box with a 4px ink outline, a clock and the seconds left, next to the lock button. It comes with one soft note that follows the sound setting. It never flashes. It takes the hint's place, so it repeats what the hint warned about: a small team, or a pick that wasn't saved in time.
 
 On the big screen the same moment is quieter: the clock gets an outlined white box, with no sound.
 
@@ -183,6 +189,7 @@ A 4px ink outline with a gap; white inside the header.
 - **Do** update only what changed, so focus and selection survive each server update.
 
 ### Don't:
+- **Don't** show who picked what, or anything it can be worked out from without saying so.
 - **Don't** show which answer a team locked to anyone outside that team before the reveal.
 - **Don't** use countdown drama, confetti or flashing.
 - **Don't** put text directly on the dot or stripe patterns.

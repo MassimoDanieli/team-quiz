@@ -108,6 +108,7 @@
         <h1 class="question" id="qtext"></h1>
         <ul class="answers" id="qoptions" role="list"></ul>
         <p class="result" id="why" hidden></p>
+        <div class="first-lines" id="firstLines" hidden></div>
       </section>
 
       <section id="finalPanel" aria-label="Final result" hidden>
@@ -117,6 +118,7 @@
           <p>Last question: <span id="lastText"></span></p>
           <p class="verdict" id="lastAnswer"></p>
           <p id="lastWhy"></p>
+          <div class="first-lines" id="lastFirst" hidden></div>
         </div>
       </section>
 
@@ -151,7 +153,7 @@
           <span class="pts"><span class="sr">Score </span><span id="ptsB">0</span></span>
         </li>
       </ul>
-      <p class="time"><span class="clock" id="timeLabel" hidden>Time left <b id="countdown"></b></span><span id="target"></span></p>
+      <p class="time"><span class="clock" id="timeLabel" hidden><span id="timeWhat">Time left</span> <b id="countdown"></b></span><span id="target"></span></p>
     </aside>
     <p class="made" id="made" hidden>Made by Max Danieli</p>
   </main>

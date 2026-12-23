@@ -182,7 +182,8 @@ function phaseText(s, q, past) {
   if (s.phase === 'ready') return 'Starting soon';
   if (s.phase === 'gameover') return 'Match over';
   if (!q) return '';
-  return 'Question ' + s.questionNumber + (q.revealed ? ', answer' : '');
+  const step = { think: ', first picks', discuss: ', discussion' }[s.step] || '';
+  return 'Question ' + s.questionNumber + (q.revealed ? ', answer' : step);
 }
 
 function nameItems(id, players) {
@@ -232,6 +233,7 @@ function renderQuestion(s, q) {
 
   show('why', q.revealed && !!q.explanation);
   setText('why', q.explanation || '');
+  teamsUi.firstLines(s.phase === 'reveal' ? s : null, $('firstLines')); // never in the recap
   teamsUi.wrapCode($('qpanel'));
 }
 
@@ -248,6 +250,7 @@ function renderFinal(s) {
   setText('lastText', last.text);
   setText('lastAnswer', 'Answer: ' + KEYS[last.correct] + ', ' + last.options[last.correct]);
   setText('lastWhy', last.explanation || '');
+  teamsUi.firstLines(s, $('lastFirst'));
   teamsUi.wrapCode($('lastQ'));
 }
 
@@ -321,6 +324,8 @@ function announceChanges(s) {
   const changed = !prev || prev.phase !== s.phase;
   if (s.phase === 'question' && (changed || prev.questionNumber !== s.questionNumber)) {
     announce('Question ' + s.questionNumber + '. ' + s.current.text);
+  } else if (s.phase === 'question' && prev.step !== s.step) {
+    announce('Now the teams talk it over.');
   } else if (s.phase === 'question') {
     const locked = ['A', 'B'].filter((t) => s.votes[t] && !prev.votes[t]);
     if (locked.length)
@@ -337,6 +342,7 @@ function announceChanges(s) {
         over ? resultText(s) + '.' : '',
         answered ? 'Correct answer: ' + KEYS[c] + ', ' + s.current.options[c] + '.' : '',
         answered ? s.current.explanation || '' : '',
+        ...teamsUi.firstLines(s, document.createElement('div')),
         ['A', 'B'].map((t) => s.teams[t].name + ' ' + s.teams[t].score).join(', ') + '.'
       ]
         .filter(Boolean)

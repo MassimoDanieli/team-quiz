@@ -72,8 +72,7 @@ test('redis backend: shared state across replicas', { skip }, async (t) => {
 
   await t.test('an admin created on replica A can log in on replica B', async () => {
     assert.equal(A.admins.create('alice', 'password123', 'super').ok, true);
-    await sleep(250); // pub/sub propagation
-    assert.equal(B.admins.verify('alice', 'password123'), true, 'B must accept the password');
+    await until(() => B.admins.verify('alice', 'password123'), 'B must accept the password');
     assert.equal(B.admins.verify('alice', 'wrong-password'), false);
     assert.ok(
       B.admins.list().some((a) => a.username === 'alice'),
@@ -83,23 +82,20 @@ test('redis backend: shared state across replicas', { skip }, async (t) => {
 
   await t.test('removing an admin on B revokes them on A', async () => {
     assert.equal(B.admins.remove('alice').ok, true);
-    await sleep(250);
-    assert.equal(A.admins.verify('alice', 'password123'), false, 'A must no longer accept them');
+    await until(() => !A.admins.verify('alice', 'password123'), 'A must no longer accept them');
   });
 
   await t.test('a password reset on A takes effect on B', async () => {
     A.admins.create('bob', 'password123', 'super');
-    await sleep(250);
-    assert.equal(B.admins.verify('bob', 'password123'), true);
+    await until(() => B.admins.verify('bob', 'password123'), 'B must accept the password');
     A.admins.setPassword('bob', 'newpassword456');
-    await sleep(250);
-    assert.equal(B.admins.verify('bob', 'newpassword456'), true, 'B must accept the new password');
+    await until(() => B.admins.verify('bob', 'newpassword456'), 'B must accept the new password');
     assert.equal(B.admins.verify('bob', 'password123'), false, 'B must reject the old one');
   });
 
   await t.test('used questions written on A are visible on B', async () => {
     A.store.markUsed('linux-cli', 'q001');
-    await sleep(250);
+    await until(() => B.store.getUsed('linux-cli').length, 'B sees the question');
     assert.deepEqual(B.store.getUsed('linux-cli'), ['q001']);
   });
 
@@ -107,7 +103,8 @@ test('redis backend: shared state across replicas', { skip }, async (t) => {
     // The whole point of using SADD instead of read-modify-write: both survive.
     A.store.markUsed('git-workflow', 'q010');
     B.store.markUsed('git-workflow', 'q020');
-    await sleep(400);
+    const both = (server) => server.store.getUsed('git-workflow').length === 2;
+    await until(() => both(A) && both(B), 'both writes on both servers');
     const onA = A.store.getUsed('git-workflow').sort();
     const onB = B.store.getUsed('git-workflow').sort();
     assert.deepEqual(onA, ['q010', 'q020'], 'A must see both writes');
@@ -116,8 +113,7 @@ test('redis backend: shared state across replicas', { skip }, async (t) => {
 
   await t.test('resetUsed on A clears the set for B too', async () => {
     A.store.resetUsed('git-workflow');
-    await sleep(250);
-    assert.deepEqual(B.store.getUsed('git-workflow'), []);
+    await until(() => !B.store.getUsed('git-workflow').length, 'cleared on B');
   });
 
   await t.test('resetUsed with ids clears only those, on both', async () => {

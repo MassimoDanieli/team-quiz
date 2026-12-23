@@ -63,7 +63,8 @@ const BAD = {
   seconds: NUMBER,
   score: [...NUMBER, 0, 21],
   answer: [...NUMBER, 4],
-  question: NUMBER.filter((v) => v !== undefined),
+  question: NUMBER,
+  on: [undefined, null, 0, 1, 'true', '', [], [true], {}, LIAR, DEEP, HUGE],
   team: [...TEXT, 'C', 'a', '', ...SPECIAL],
   tiers: [undefined, null, true, 5, 'hard', {}, LIAR, [LIAR], [null], [HUGE], Array(50).fill('pro')]
 };
@@ -81,6 +82,7 @@ const GOOD = {
   score: 3,
   answer: 1,
   question: 1,
+  on: true,
   team: 'A',
   tiers: ['hard']
 };
@@ -144,6 +146,8 @@ describe('the game itself', () => {
       assert.strictEqual(e.leave(id), false);
       assert.strictEqual(e.setConnected(id, false), false);
       assert.strictEqual(e.vote(id, 1), false);
+      assert.strictEqual(e.pick(id, 1, 1), false);
+      assert.strictEqual(e.pickOf(id), null);
       assert.ok(e.join(id, id).ok);
     }
     assert.strictEqual(e.playerCount(), SPECIAL.length);
@@ -310,7 +314,9 @@ for (const backend of ['files', 'Redis']) {
     test('every wrong value, on every event, from someone allowed to send it', async () => {
       const host = await signIn('other-host');
       const { winScore, timerSeconds, stackId, teams, difficulty } = host.state;
-      const before = { winScore, timerSeconds, stackId, teams, difficulty };
+      const { pickFirst, pickSeconds } = host.state;
+      const picks = { pickFirst, pickSeconds };
+      const before = { winScore, timerSeconds, stackId, teams, difficulty, ...picks };
 
       await Promise.all(
         Object.keys(MESSAGES)
@@ -326,7 +332,7 @@ for (const backend of ['files', 'Redis']) {
             if (/^(host:|admin:change)/.test(event)) s = await signIn('other-host');
             else if (/^super:(?!login|resume)/.test(event)) s = await asSuper();
             else s = connect();
-            if (event === 'team:vote') {
+            if (event === 'team:vote' || event === 'player:pick') {
               s.emit('player:join', { playerId: 'voter-' + people, name: 'V', code: host.code });
               await until(() => s.got.includes('joined'), 'a player');
             }
@@ -350,7 +356,13 @@ for (const backend of ['files', 'Redis']) {
       host.emit('host:rerollNames');
       await sleep(200);
       const now = host.state;
-      for (const key of ['winScore', 'timerSeconds', 'stackId', 'difficulty'])
+      for (const key of [
+        'winScore',
+        'timerSeconds',
+        'stackId',
+        'difficulty',
+        ...Object.keys(picks)
+      ])
         assert.deepStrictEqual(now[key], before[key], key);
       assert.strictEqual(now.players.length, 0);
       await stillFine();
@@ -477,110 +489,119 @@ for (const backend of ['files', 'Redis']) {
       await stillFine();
     });
 
-    test('random bad input to every event while a match is played', async (t) => {
-      const seed = Number(process.env.INPUT_SEED) || crypto.randomInt(1e9);
-      t.diagnostic('INPUT_SEED=' + seed);
-      let n = seed;
-      const random = (max) => {
-        n = (Math.imul(n, 1103515245) + 12345) >>> 0;
-        return (n >>> 8) % max;
-      };
-      const one = (list) => list[random(list.length)];
+    for (const withPicks of [false, true])
+      test(`random bad input to every event while a match is played${withPicks ? ', with first picks' : ''}`, async (t) => {
+        const seed = Number(process.env.INPUT_SEED) || crypto.randomInt(1e9);
+        t.diagnostic('INPUT_SEED=' + seed);
+        let n = seed;
+        const random = (max) => {
+          n = (Math.imul(n, 1103515245) + 12345) >>> 0;
+          return (n >>> 8) % max;
+        };
+        const one = (list) => list[random(list.length)];
 
-      // The match: 4 players and a big screen.
-      const host = await signIn('host');
-      const closed = [];
-      const watch = (s) => s.on('roomClosed', () => closed.push(s.id));
-      const players = ['p1', 'p2', 'p3', 'p4'].map((playerId) => {
-        const s = connect();
-        watch(s);
-        s.emit('player:join', { playerId, name: playerId, code: host.code });
-        return s;
-      });
-      const screen = connect();
-      watch(screen);
-      screen.emit('spectator:join', { code: host.code });
-      await until(() => screen.state && host.state.players.length === 4, 'everyone in');
-      host.emit('host:drawTeams');
-      await until(() => host.state.phase === 'ready', 'teams');
+        // The match: 4 players and a big screen.
+        const host = await signIn('host');
+        const closed = [];
+        const watch = (s) => s.on('roomClosed', () => closed.push(s.id));
+        const players = ['p1', 'p2', 'p3', 'p4'].map((playerId) => {
+          const s = connect();
+          watch(s);
+          s.emit('player:join', { playerId, name: playerId, code: host.code });
+          return s;
+        });
+        const screen = connect();
+        watch(screen);
+        screen.emit('spectator:join', { code: host.code });
+        await until(() => screen.state && host.state.players.length === 4, 'everyone in');
+        if (withPicks) host.emit('host:setPickFirst', { on: true });
+        host.emit('host:drawTeams');
+        await until(() => host.state.phase === 'ready', 'teams');
 
-      // The others: strangers who know the code, another host, their players, a super-admin.
-      const rival = await signIn('other-host');
-      const values = [...new Set([...Object.values(BAD).flat(), ...Object.values(GOOD).flat()])];
-      const events = Object.keys(MESSAGES);
-      const sent = new Map(events.map((e) => [e, 0]));
-      const makePayload = (event) => {
-        if (random(4) === 0) return one(PAYLOADS);
-        const payload = {};
-        for (const field of [...fieldsOf(event), one(SPECIAL)]) {
-          if (random(8) === 0) continue; // missing
-          const from = [values, BAD[field] || values, [GOOD[field]]][random(3)];
-          Object.defineProperty(payload, field, { value: one(from), enumerable: true });
+        // The others: strangers who know the code, another host, their players, a super-admin.
+        const rival = await signIn('other-host');
+        const values = [...new Set([...Object.values(BAD).flat(), ...Object.values(GOOD).flat()])];
+        const events = Object.keys(MESSAGES);
+        const sent = new Map(events.map((e) => [e, 0]));
+        const makePayload = (event) => {
+          if (random(4) === 0) return one(PAYLOADS);
+          const payload = {};
+          for (const field of [...fieldsOf(event), one(SPECIAL)]) {
+            if (random(8) === 0) continue; // missing
+            const from = [values, BAD[field] || values, [GOOD[field]]][random(3)];
+            Object.defineProperty(payload, field, { value: one(from), enumerable: true });
+          }
+          if ('code' in payload && random(2))
+            return { ...payload, code: one([host.code, rival.code]) };
+          return payload;
+        };
+        const roles = [connect, connect, () => signIn('other-host'), asSuper, joined, connect];
+        async function joined() {
+          const s = connect();
+          s.emit('player:join', { playerId: 'r' + people, name: 'R', code: rival.code });
+          return s;
         }
-        if ('code' in payload && random(2))
-          return { ...payload, code: one([host.code, rival.code]) };
-        return payload;
-      };
-      const roles = [connect, connect, () => signIn('other-host'), asSuper, joined, connect];
-      async function joined() {
-        const s = connect();
-        s.emit('player:join', { playerId: 'r' + people, name: 'R', code: rival.code });
-        return s;
-      }
-      let over = false;
-      const attackers = Array.from({ length: 24 }, async (_, i) => {
-        let s = await roles[i % roles.length]();
-        for (let k = 0; !over || k < events.length; k++) {
-          if (!s.connected && k % 20 === 19) s = await roles[i % roles.length]();
-          const event = k < events.length ? events[(k + i) % events.length] : one(events);
-          const payload = makePayload(event);
-          const how = random(30);
-          if (how < 3) s.emit(event);
-          else if (how < 6) s.emit(event, payload, one(values));
-          else if (how < 9) s.emit(event, payload, () => {});
-          else s.emit(event, payload);
-          sent.set(event, sent.get(event) + 1);
-          await sleep(45); // under the limit, or the server would not even look
-        }
-      });
+        let over = false;
+        const attackers = Array.from({ length: 24 }, async (_, i) => {
+          let s = await roles[i % roles.length]();
+          for (let k = 0; !over || k < events.length; k++) {
+            if (!s.connected && k % 20 === 19) s = await roles[i % roles.length]();
+            const event = k < events.length ? events[(k + i) % events.length] : one(events);
+            const payload = makePayload(event);
+            const how = random(30);
+            if (how < 3) s.emit(event);
+            else if (how < 6) s.emit(event, payload, one(values));
+            else if (how < 9) s.emit(event, payload, () => {});
+            else s.emit(event, payload);
+            sent.set(event, sent.get(event) + 1);
+            await sleep(45); // under the limit, or the server would not even look
+          }
+        });
 
-      try {
-        await sleep(300);
-        host.emit('host:start');
-        for (let q = 1; q <= 3; q++) {
+        try {
+          await sleep(300);
+          host.emit('host:start');
+          for (let q = 1; q <= 3; q++) {
+            await until(
+              () => host.state.phase === 'question' && host.state.questionNumber === q,
+              'question ' + q
+            );
+            await sleep(900);
+            const { correct } = host.state.current;
+            assert.strictEqual(host.state.step, withPicks ? 'think' : undefined);
+            if (withPicks) {
+              players.forEach((s) => s.emit('player:pick', { answer: correct, question: q }));
+              await until(() => screen.state.step === 'discuss', 'the discussion');
+            }
+            const of = (team) =>
+              players[
+                ['p1', 'p2', 'p3', 'p4'].findIndex(
+                  (name) => host.state.players.find((p) => p.name === name)?.team === team
+                )
+              ];
+            of('A').emit('team:vote', { answer: correct, question: q });
+            await until(() => screen.state.votes.A, 'the vote of A');
+            of('B').emit('team:vote', { answer: (correct + 1) % 4, question: q });
+            await until(() => ['reveal', 'gameover'].includes(host.state.phase), 'the reveal');
+            assert.strictEqual(host.state.teams.A.score, q);
+            assert.strictEqual(host.state.teams.B.score, 0);
+            if (q < 3) host.emit('host:next');
+          }
           await until(
-            () => host.state.phase === 'question' && host.state.questionNumber === q,
-            'question ' + q
+            () => [host, screen, ...players].every((s) => s.state.phase === 'gameover'),
+            'the end, on every page'
           );
-          await sleep(900);
-          const { correct } = host.state.current;
-          const of = (team) =>
-            players[
-              ['p1', 'p2', 'p3', 'p4'].findIndex(
-                (name) => host.state.players.find((p) => p.name === name)?.team === team
-              )
-            ];
-          of('A').emit('team:vote', { answer: correct, question: q });
-          await until(() => screen.state.votes.A, 'the vote of A');
-          of('B').emit('team:vote', { answer: (correct + 1) % 4, question: q });
-          await until(() => ['reveal', 'gameover'].includes(host.state.phase), 'the reveal');
-          assert.strictEqual(host.state.teams.A.score, q);
-          assert.strictEqual(host.state.teams.B.score, 0);
-          if (q < 3) host.emit('host:next');
+          assert.strictEqual(screen.state.winner, 'A');
+        } finally {
+          over = true;
+          await Promise.all(attackers);
         }
-        await until(
-          () => [host, screen, ...players].every((s) => s.state.phase === 'gameover'),
-          'the end, on every page'
-        );
-        assert.strictEqual(screen.state.winner, 'A');
-      } finally {
-        over = true;
-        await Promise.all(attackers);
-      }
-      assert.deepStrictEqual(closed, [], 'the game was never closed');
-      for (const [event, count] of sent) assert.ok(count >= 24, event + ' ' + count);
-      t.diagnostic([...sent.values()].reduce((a, b) => a + b) + ' messages');
-      await stillFine();
-    });
+        assert.deepStrictEqual(closed, [], 'the game was never closed');
+        host.emit('host:closeRoom'); // the next match gets its own game
+        await until(() => closed.length === players.length + 1, 'the game closed');
+        for (const [event, count] of sent) assert.ok(count >= 24, event + ' ' + count);
+        t.diagnostic([...sent.values()].reduce((a, b) => a + b) + ' messages');
+        await stillFine();
+      });
   });
 }

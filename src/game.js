@@ -10,6 +10,12 @@ const { cleanName, validAnswer } = require('./validation');
 const WIN_SCORE_MIN = 1;
 const WIN_SCORE_MAX = 20;
 
+// First picks, an option: everyone picks alone before the team talks.
+const PICK_SECONDS_MIN = 20; // the last 10 have a countdown
+const PICK_SECONDS_MAX = 120;
+const DROP_GRACE_MS = 5000; // a refresh must not end the step for everyone
+const LINE_FOR_OTHERS = 4; // fewer picks than this would show who was right
+
 // Number.isInteger never coerces, so null, true, '8' and [4] all take the default.
 function clampWinScore(n) {
   if (!Number.isInteger(n)) return 3;
@@ -18,7 +24,11 @@ function clampWinScore(n) {
 
 // Encapsulates the whole game state machine.
 // phases: 'login' | 'ready' | 'question' | 'reveal' | 'gameover'
+// With first picks on, a question has two steps: 'think', then 'discuss'.
 // Pure of any transport concerns — the socket layer calls these methods and broadcasts.
+// Nobody to pick apart from, going by a team's progress.
+const isAlone = ({ of, notAlone }) => of < 2 && !notAlone;
+
 class GameEngine {
   constructor({ sets, order, store, winScore, requiresPassword, maxPlayers, timerSeconds }) {
     this.sets = sets;
@@ -28,6 +38,8 @@ class GameEngine {
     this.requiresPassword = !!requiresPassword;
     this.maxPlayers = maxPlayers || 200;
     this.timerSeconds = Number.isInteger(timerSeconds) ? timerSeconds : 60;
+    this.pickFirst = false;
+    this.pickSeconds = 45;
     this.defaultStack = order[0];
     this.tierCounts = {};
     for (const id of order) {
@@ -59,6 +71,9 @@ class GameEngine {
       questionNumber: 0,
       history: [],
       deadline: null,
+      step: null, // 'think' | 'discuss' with first picks on, during a question
+      picks: new Map(), // playerId -> answer, only during 'think'
+      first: null, // the totals of each team, frozen when 'think' ends
       currentSetId: null,
       endedByHost: false,
       difficulty: ['medium', 'hard', 'pro']
@@ -91,6 +106,8 @@ class GameEngine {
     const existing = g.players[playerId];
     if (existing) {
       existing.connected = true;
+      // Another name in the same tab: perhaps the next person at that computer.
+      if (existing.name !== clean) g.picks.delete(playerId);
       existing.name = clean;
     } else {
       // Late joiners (after a draw) start unassigned; they get a team on next draw.
@@ -105,16 +122,18 @@ class GameEngine {
     return { ok: true, name: clean, publicId: g.players[playerId].publicId };
   }
 
-  setConnected(playerId, connected) {
+  setConnected(playerId, connected, now = Date.now()) {
     const p = this.game.players[playerId];
     if (!p) return false;
     p.connected = connected;
+    p.droppedAt = connected ? null : now;
     return true;
   }
 
   // The player gave the place up: the id no longer brings the team back.
   // A vote their team already locked stands.
   leave(playerId) {
+    this.game.picks.delete(playerId);
     return !!this.game.players[playerId] && delete this.game.players[playerId];
   }
 
@@ -199,12 +218,138 @@ class GameEngine {
     g.lastReveal = null;
     g.phase = 'question';
     g.questionNumber++;
-    g.deadline = this.timerSeconds > 0 ? Date.now() + this.timerSeconds * 1000 : null;
+    this._clearPicks();
+    if (!this.pickFirst) {
+      this._startTimer();
+      return;
+    }
+    g.step = 'think';
+    g.deadline = Date.now() + this.pickSeconds * 1000;
+    this.shownProgress = JSON.stringify(this._progress());
+    if (this._allPicked()) this.startDiscussion(); // one person in each team
+  }
+
+  _startTimer(now = Date.now()) {
+    this.game.deadline = this.timerSeconds > 0 ? now + this.timerSeconds * 1000 : null;
+  }
+
+  // ---- First picks ----
+  // Who picked what exists only in `picks`, and only until the step ends. After
+  // that there are totals, which no longer change: a total that dropped when
+  // somebody left would show what they had picked.
+  _clearPicks() {
+    const g = this.game;
+    g.step = null;
+    g.picks = new Map();
+    g.first = null;
+  }
+
+  // The members to wait for: connected, or gone for a moment only.
+  _present(team, now = Date.now()) {
+    return Object.values(this.game.players).filter(
+      (p) => p.team === team && (p.connected || (p.droppedAt && now - p.droppedAt < DROP_GRACE_MS))
+    );
+  }
+
+  _progress(now = Date.now()) {
+    const count = (team) => {
+      const present = this._present(team, now);
+      const { picks, players } = this.game;
+      const saved = [...picks.keys()].filter((id) => players[id].team === team).length;
+      return {
+        picked: present.filter((p) => picks.has(p.id)).length,
+        of: present.length,
+        // One left, but a teammate who dropped out had saved a pick: there are totals.
+        ...(present.length === 1 && saved > 1 ? { notAlone: true } : {})
+      };
+    };
+    return { A: count('A'), B: count('B') };
+  }
+
+  // Someone alone in a team has nobody to pick apart from, so nobody waits for them.
+  _allPicked(now = Date.now()) {
+    const teams = Object.values(this._progress(now));
+    return teams.some((t) => t.of > 0) && teams.every((t) => isAlone(t) || t.picked === t.of);
+  }
+
+  // Returns false if refused, 'saved', or 'done' when it was the last one.
+  pick(playerId, answer, question, now = Date.now()) {
+    const g = this.game;
+    if (g.step !== 'think' || question !== g.questionNumber || now >= g.deadline) return false;
+    const p = playerId && g.players[playerId];
+    if (!p || !p.team || !validAnswer(answer)) return false;
+    if (isAlone(this._progress(now)[p.team])) return false;
+    g.picks.set(playerId, answer);
+    if (!this._allPicked(now)) return 'saved';
+    this.startDiscussion(now);
+    return 'done';
+  }
+
+  // Only ever for that player's own connection.
+  pickOf(playerId) {
+    return this.game.picks.get(playerId) ?? null;
+  }
+
+  // Everyone has picked, the time is up, or the host skips ahead.
+  startDiscussion(now = Date.now()) {
+    const g = this.game;
+    if (g.step !== 'think') return false;
+    const progress = this._progress(now);
+    g.first = {};
+    for (const team of ['A', 'B']) {
+      const by = [0, 0, 0, 0];
+      for (const [id, answer] of g.picks) {
+        if (g.players[id].team === team) by[answer]++;
+      }
+      const total = by.reduce((a, b) => a + b, 0);
+      const { picked, of } = progress[team];
+      g.first[team] = { by, total, missing: picked < of, alone: of === 1 && total < 2 };
+    }
+    g.picks = new Map();
+    g.step = 'discuss';
+    this._startTimer(now);
+    return true;
+  }
+
+  // What a team may see of its own first picks while it talks.
+  _ownCounts(team) {
+    const { by, total, alone } = this.game.first[team];
+    if (alone) return { alone };
+    return total < 2 ? { total } : { total, by: by.slice() }; // one pick has a face
+  }
+
+  // How many were right first. Other teams, the host and the big screen get it only
+  // when it can't show what one person picked.
+  _firstRight(team, viewer) {
+    const { first, current } = this.game;
+    if (!first || first[team].total < 2) return null;
+    const { by, total: of, missing } = first[team];
+    const right = by[current.correct];
+    if (viewer === team) return { right, of, missing };
+    if (of < LINE_FOR_OTHERS) return null;
+    return right < 2 ? { fewer: true, of, missing } : { right, of, missing };
+  }
+
+  // Like the target score, fixed once the match is under way.
+  setPickFirst(on) {
+    const { phase } = this.game;
+    if (typeof on !== 'boolean' || (phase !== 'login' && phase !== 'ready')) return false;
+    this.pickFirst = on;
+    return true;
+  }
+
+  // Applies from the next question.
+  setPickSeconds(n) {
+    if (!Number.isInteger(n) || n < PICK_SECONDS_MIN || n > PICK_SECONDS_MAX) return false;
+    this.pickSeconds = n;
+    return true;
   }
 
   reveal() {
     const g = this.game;
     if (!g.current) return;
+    if (g.step === 'think') this._clearPicks(); // nobody has seen them, and nobody will
+    g.step = null;
     const correct = g.current.correct;
     const results = { A: g.votes.A === correct, B: g.votes.B === correct };
     if (results.A) g.teams.A.score++;
@@ -250,6 +395,7 @@ class GameEngine {
     g.winner = a > b ? 'A' : b > a ? 'B' : null;
     g.endedByHost = true;
     g.deadline = null;
+    this._clearPicks();
     g.phase = 'gameover';
     return { ok: true };
   }
@@ -275,8 +421,18 @@ class GameEngine {
 
   // Called periodically by the transport layer; reveals when time is up.
   // Teams that have not voted simply score nothing (reveal treats null as wrong).
+  // Returns true when there is something new to show.
   checkTimeout(now = Date.now()) {
     const g = this.game;
+    if (g.step === 'think') {
+      if (now >= g.deadline || this._allPicked(now)) return this.startDiscussion(now);
+      // New picks are shown from here, not one by one: a full room would
+      // otherwise get the whole game again for each of its players.
+      const progress = JSON.stringify(this._progress(now));
+      const changed = progress !== this.shownProgress;
+      this.shownProgress = progress;
+      return changed;
+    }
     if (g.phase !== 'question' || !g.deadline || now < g.deadline) return false;
     this.reveal();
     return true;
@@ -290,7 +446,7 @@ class GameEngine {
     const p = playerId && g.players[playerId];
     if (!p || !p.team) return false; // spectators / unassigned can't vote
     const team = p.team;
-    if (g.phase !== 'question') return false;
+    if (g.phase !== 'question' || g.step === 'think') return false;
     if (g.votes[team] !== null) return false; // team vote locks once cast
     if (!validAnswer(answer)) return false;
     g.votes[team] = answer;
@@ -316,6 +472,7 @@ class GameEngine {
     g.deadline = null;
     g.currentSetId = null;
     g.endedByHost = false;
+    this._clearPicks();
     g.phase = 'login';
   }
 
@@ -399,9 +556,16 @@ class GameEngine {
       totalQuestions: (this.sets[g.stackId] || this.sets[this.defaultStack]).questions.length,
       deadline: g.deadline,
       timerSeconds: this.timerSeconds,
+      pickFirst: this.pickFirst,
+      pickSeconds: this.pickSeconds,
       currentSetId: g.currentSetId,
       endedByHost: g.endedByHost
     };
+    // Only with first picks on. Totals go to their own team, never to the host:
+    // that window may be shared with everyone.
+    if (g.step) base.step = g.step;
+    if (g.step === 'think') base.progress = this._progress();
+    if (g.step === 'discuss' && (team === 'A' || team === 'B')) base.counts = this._ownCounts(team);
     if (g.phase === 'gameover') base.history = g.history;
     if (g.current) {
       base.current = {
@@ -418,6 +582,9 @@ class GameEngine {
     if (g.phase === 'reveal' || g.phase === 'gameover') {
       base.lastReveal = g.lastReveal;
       base.teamVotes = { A: g.votes.A, B: g.votes.B };
+      if (g.first) {
+        base.first = { A: this._firstRight('A', team), B: this._firstRight('B', team) };
+      }
     }
     return base;
   }

@@ -116,12 +116,16 @@ function registerSocketHandlers(io, manager) {
   // socket wins, and the older one can no longer vote or, by closing, mark
   // the player as gone.
   function replaceOlderSockets(socket, code, playerId) {
-    for (const id of [...(io.sockets.adapter.rooms.get(`${code}:players`) || [])]) {
-      const s = io.sockets.sockets.get(id);
-      if (!s || s === socket || s.data.playerId !== playerId) continue;
+    for (const s of socketsOf(code, playerId)) {
+      if (s === socket) continue;
       detachPlayer(s);
       s.emit('replaced');
     }
+  }
+  function socketsOf(code, playerId) {
+    return [...(io.sockets.adapter.rooms.get(`${code}:players`) || [])]
+      .map((id) => io.sockets.sockets.get(id))
+      .filter((s) => s && s.data.playerId === playerId);
   }
 
   // A join or spectate attempt with a code that matches no room.
@@ -386,6 +390,12 @@ function registerSocketHandlers(io, manager) {
         return false;
       })
     );
+    on('host:setPickFirst', ({ on: wanted }) => asAdmin((e) => e.setPickFirst(wanted)));
+    on('host:setPickSeconds', ({ seconds }) => asAdmin((e) => e.setPickSeconds(seconds)));
+    // The question number keeps a late click from skipping the next one.
+    on('host:startDiscussion', ({ question }) =>
+      asAdmin((e) => question === e.game.questionNumber && e.startDiscussion())
+    );
     on('host:setDifficulty', ({ tiers }) => asAdmin((e) => e.setDifficulty(tiers)));
     on('host:rerollNames', () => asAdmin((e) => e.rerollNames()));
     on('host:setName', ({ team, name }) => asAdmin((e) => e.setName(team, name)));
@@ -431,7 +441,14 @@ function registerSocketHandlers(io, manager) {
       socket.data.code = c;
       socket.data.playerId = playerId;
       socket.join(`${c}:players`);
-      socket.emit('joined', { playerId, publicId: res.publicId, name: res.name, code: c });
+      const pick = room.engine.pickOf(playerId); // after a refresh, for this player only
+      socket.emit('joined', {
+        playerId,
+        publicId: res.publicId,
+        name: res.name,
+        code: c,
+        ...(pick === null ? {} : { pick })
+      });
       broadcastRoom(c); // includes this socket, with its own team's view
     });
 
@@ -443,12 +460,35 @@ function registerSocketHandlers(io, manager) {
       }
     });
 
+    // A first pick. The answer goes back to this player and to nobody else; the
+    // ticker below tells the room how many have picked.
+    on('player:pick', ({ answer, question }) => {
+      if (socket.data.role !== 'player') return;
+      const room = socket.data.code && manager.get(socket.data.code);
+      const saved = !!room && room.engine.pick(socket.data.playerId, answer, question);
+      socket.emit('pick', { question, saved: !!saved, ...(saved ? { answer } : {}) });
+      if (saved === 'done') broadcastRoom(socket.data.code);
+    });
+
     on('player:leave', () => {
       if (socket.data.role !== 'player') return;
       const { code, playerId } = socket.data;
       detachPlayer(socket);
       const room = manager.get(code);
       if (room && room.engine.leave(playerId)) broadcastRoom(code);
+    });
+
+    // The page's own way to leave. It names the place, which only its owner can, so it
+    // also works on a new connection after leaving while offline. The page asks again
+    // until it gets the answer.
+    on('player:finishLeaving', ({ playerId, code }) => {
+      const c = code.trim();
+      const room = manager.get(c);
+      if (room) {
+        socketsOf(c, playerId).forEach(detachPlayer);
+        if (room.engine.leave(playerId)) broadcastRoom(c);
+      }
+      socket.emit('left', { playerId });
     });
 
     // ================= SPECTATOR (read-only big screen) =================
@@ -485,7 +525,8 @@ function registerSocketHandlers(io, manager) {
     );
   });
 
-  // Per-room question timer: reveal automatically when a deadline passes.
+  // Per-room question timer: moves on when a deadline passes, and shows new first
+  // picks at most twice a second.
   const ticker = setInterval(() => {
     for (const { code } of manager.list()) {
       const room = manager.get(code);

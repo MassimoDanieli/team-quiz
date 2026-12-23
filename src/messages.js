@@ -59,6 +59,9 @@ const MESSAGES = {
   'host:closeRoom': {},
   'host:setStack': { fields: { stackId: id(100) }, refusal: ['hostError', INVALID] },
   'host:setTimer': { fields: { seconds: whole(0, 600) }, refusal: ['hostError', INVALID] },
+  'host:setPickFirst': { fields: { on: oneOf(true, false) }, refusal: ['hostError', INVALID] },
+  'host:setPickSeconds': { fields: { seconds: whole(20, 120) }, refusal: ['hostError', INVALID] },
+  'host:startDiscussion': { fields: { question: whole(0, 1e6) }, refusal: ['hostError', INVALID] },
   'host:setWinScore': { fields: { score: whole(1, 20) }, refusal: ['hostError', WIN_SCORE] },
   'host:setDifficulty': { fields: { tiers }, refusal: ['hostError', INVALID] },
   'host:setName': { fields: { team: oneOf('A', 'B'), name }, refusal: ['hostError', INVALID] },
@@ -69,6 +72,8 @@ const MESSAGES = {
     refusals: { code: ['joinError', NO_GAME] }
   },
   'player:leave': {},
+  'player:finishLeaving': { fields: { playerId: id(100), code } },
+  'player:pick': { fields: { answer: whole(0, 3), question: whole(0, 1e6) } },
   'team:vote': { fields: { answer: whole(0, 3), question: optional(whole(0, 1e6)) } },
 
   'spectator:join': {

@@ -9,6 +9,7 @@
 .big .label { font-weight: 700; margin-top: 1rem; }
 .join-code { margin: 0.75rem 0; font-size: var(--a); }
 .join-code b { font-size: 1.6em; }
+.stage .first-lines { margin-top: 1rem; }
 .draw { display: grid; gap: 1.5rem; margin-top: 1.5rem; }
 .steps { display: flex; flex-wrap: wrap; gap: 0.75em; margin-top: 1.25rem; }
 /* Beside the recap buttons, in the space below the result: it takes no room. */
@@ -51,6 +52,8 @@ html { overflow-y: auto; } /* a slide: it fills the screen */
   .big .result { font-size: calc(var(--s) * 2); line-height: 1.35; margin-top: calc(var(--s) * 1.2); padding: calc(var(--s) * 0.9) calc(var(--s) * 1.4); }
   .big .result p { max-width: none; font-size: inherit; }
   .big #why { max-width: none; margin-top: calc(var(--s) * 1.2); font-size: calc(var(--s) * 2); }
+
+  .big .stage .first-lines { margin-top: calc(var(--s) * 1); font-size: calc(var(--s) * 1.8); }
 
   .big .join-code { font-size: calc(var(--s) * 3); margin: calc(var(--s) * 0.5) 0; }
   .big .join-code b { font-size: calc(var(--s) * 8); line-height: 1.1; display: block; }

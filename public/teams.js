@@ -25,9 +25,52 @@ const teamsUi = (() => {
     );
   }
 
+  // ---- First picks ---- how many had the right answer before the team talked.
+  // It only counts, and never says why a team changed its mind. The server sends
+  // `fewer` in place of a number that would show each person's result.
+  function firstText({ right, of, missing, fewer }) {
+    const rest = missing
+      ? 'who picked had the right answer first.'
+      : 'picked the right answer first.';
+    const group = missing ? 'the ' + of : of;
+    if (fewer) return 'Fewer than 2 of ' + group + ' ' + rest;
+    if (right === 0) return 'Nobody picked the right answer first.';
+    if (right < of) return right + ' of ' + group + ' ' + rest;
+    return (of === 2 ? 'Both' : 'All ' + of) + ' ' + rest;
+  }
+  // For the team itself: how it went on. `locked` is false if it gave no answer.
+  function firstStory(first, won, locked) {
+    let then = 'After talking, the team got it right.';
+    if (!locked) then = 'The team didn’t lock in an answer.';
+    else if (!won && first.right === 0) then = 'The team didn’t find it this time.';
+    else if (!won) then = 'The team chose a different one.';
+    else if (first.right === first.of) then = 'The team locked it in.';
+    return firstText(first) + ' ' + then;
+  }
+  // The same for narrow windows, beside the verdict, which says how it ended.
+  function firstShort({ right, of }) {
+    if (right === 0) return 'No first pick was right.';
+    if (right === of) return (of === 2 ? 'Both' : 'All ' + of) + ' first picks were right.';
+    return right + ' of ' + of + ' first picks ' + (right === 1 ? 'was' : 'were') + ' right.';
+  }
+
+  // One line per team that has one, for the host panel and the big screen.
+  function firstLines(s, box) {
+    const lines = ['A', 'B']
+      .filter((t) => s && s.first && s.first[t])
+      .map((t) => s.teams[t].name + ': ' + lower(firstText(s.first[t])));
+    box.hidden = !lines.length;
+    const same = lines.length === box.children.length;
+    if (same && lines.every((line, i) => box.children[i].textContent === line)) return lines;
+    box.replaceChildren(...lines.map((line) => el('p', '', line)));
+    return lines;
+  }
+  const lower = (text) => text[0].toLowerCase() + text.slice(1);
+
   // q: null, or the question on screen: { revealed, votes, results }. Before the
   // reveal only s.votes is used, which says who has locked and never what.
   function renderTeams(s, q, team) {
+    setText('timeWhat', s.step === 'think' ? 'Pick time' : 'Time left');
     const picks = {};
     ['A', 'B'].forEach((t) => {
       const pick = q && q.revealed ? q.votes[t] : null;
@@ -41,11 +84,17 @@ const teamsUi = (() => {
       if (q && q.revealed) {
         const won = q.results[t] ? '+1\u00a0point' : '0\u00a0points';
         status = (picks[t] ? 'Answered ' + picks[t] : 'No answer') + ', ' + won;
+      } else if (q && s.step === 'think') {
+        const { picked, of, notAlone } = s.progress[t];
+        status = of < 2 && !notAlone ? 'Team of one' : picked + ' of ' + of + ' picked';
       } else if (q) {
         status = filled ? 'Locked in' : 'Still talking';
       }
       setText('name' + t, s.teams[t].name + (t === team ? ' (you)' : ''));
       setText('status' + t, status);
+      // On the player page. A player's own team has it beside the verdict.
+      const first = q && q.revealed && t !== team && s.first && s.first[t];
+      setText('first' + t, first ? firstText(first) : '');
       setText('pts' + t, String(s.teams[t].score));
       $('row' + t).classList.toggle('in', filled);
       if (!$('sets')) return;
@@ -163,5 +212,16 @@ const teamsUi = (() => {
     return svg;
   }
 
-  return { renderTeams, renderWinner, answer, winRule, plural, wrapCode };
+  return {
+    renderTeams,
+    renderWinner,
+    answer,
+    winRule,
+    plural,
+    wrapCode,
+    firstText,
+    firstLines,
+    firstStory,
+    firstShort
+  };
 })();
