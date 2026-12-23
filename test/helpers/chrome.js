@@ -42,7 +42,8 @@ const freePort = () =>
 
 // Starts both. The host account is host / hostpass1, the super-admin root / rootpass1.
 // `onEvent` gets Chrome's own events, such as a request that was held back.
-async function start(onEvent = () => {}) {
+// `env` adds server settings, such as a room password.
+async function start(onEvent = () => {}, env = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tq-chrome-'));
   let ws;
   const processes = [];
@@ -78,7 +79,8 @@ async function start(onEvent = () => {}) {
           SUPER_ADMIN_PASSWORD: 'rootpass1',
           DATA_FILE: path.join(dir, 'state.json'),
           ADMINS_FILE: path.join(dir, 'admins.json'),
-          LOG_LEVEL: 'error'
+          LOG_LEVEL: 'error',
+          ...env
         }
       }),
       spawn(

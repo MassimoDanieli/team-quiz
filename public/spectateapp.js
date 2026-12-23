@@ -231,6 +231,7 @@ function renderQuestion(s, q) {
 
   show('why', q.revealed && !!q.explanation);
   setText('why', q.explanation || '');
+  teamsUi.wrapCode($('qpanel'));
 }
 
 // ---- Final result and recap ----
@@ -246,6 +247,7 @@ function renderFinal(s) {
   setText('lastText', last.text);
   setText('lastAnswer', 'Answer: ' + KEYS[last.correct] + ', ' + last.options[last.correct]);
   setText('lastWhy', last.explanation || '');
+  teamsUi.wrapCode($('lastQ'));
 }
 
 function renderSteps(s, over) {

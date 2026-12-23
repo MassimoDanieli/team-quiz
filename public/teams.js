@@ -118,6 +118,40 @@ const teamsUi = (() => {
     return li;
   }
 
+  // Long code names (16 characters or more) may break where a reader would:
+  // before a dot, a bracket or a capital, after an underscore, a slash or "(".
+  // play.css adds the break marks, so the text stays as it is: for copying, and for
+  // screen readers, which would read a <wbr> as a space.
+  const LONG_WORD = /\S{16,}/g;
+  function breakPoints(word) {
+    return word
+      .replace(/[(_/\-,:=](?=[\w[<])|(?=[.[<][\w.])|[a-z0-9](?=[A-Z])/g, (m, at) =>
+        /\w/.test(word.slice(0, at + m.length)) ? m + '\n' : m
+      )
+      .split('\n');
+  }
+  function wrapCode(root) {
+    const texts = [];
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) texts.push(walk.currentNode);
+    texts.forEach((node) => {
+      if (node.data.length < 16 || node.parentNode.closest('.code-word')) return;
+      const out = document.createDocumentFragment();
+      let from = 0;
+      for (const m of node.data.matchAll(LONG_WORD)) {
+        const parts = breakPoints(m[0]);
+        if (parts.length < 2) continue;
+        const word = el('span', 'code-word');
+        word.append(...parts.map((part) => el('span', '', part)));
+        out.append(node.data.slice(from, m.index), word);
+        from = m.index + m[0].length;
+      }
+      if (!from) return;
+      out.append(node.data.slice(from));
+      node.replaceWith(out);
+    });
+  }
+
   function svgIcon(id) {
     const NS = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(NS, 'svg');
@@ -129,5 +163,5 @@ const teamsUi = (() => {
     return svg;
   }
 
-  return { renderTeams, renderWinner, answer, winRule, plural };
+  return { renderTeams, renderWinner, answer, winRule, plural, wrapCode };
 })();

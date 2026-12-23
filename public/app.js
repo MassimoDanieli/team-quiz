@@ -399,6 +399,7 @@ function renderQuestion(s, team, revealed) {
     setText('verdict', verdictText(s, team));
     setText('why', q.explanation || '');
   }
+  teamsUi.wrapCode($('qpanel'));
 }
 
 function answerShell(tag, text, i) {

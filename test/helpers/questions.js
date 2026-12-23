@@ -36,8 +36,52 @@ function drawQuestion(set, q, number, seconds, locked) {
   });
 }
 
-// Opens the player page at a size, with nothing drawn yet.
-async function openAt({ send, run, url }, width, height) {
+// Runs in the page: a whole game state, for any phase and any of the live pages.
+function gameState(phase, set, q, number, more = {}) {
+  const shown = phase === 'reveal' || phase === 'gameover';
+  const wrong = (q.correct + 1) % 4;
+  const votes = { A: wrong, B: q.correct };
+  const results = { A: false, B: true };
+  return {
+    phase,
+    teams: {
+      A: { name: 'The Sleepy Narwhals', score: 1 },
+      B: { name: 'Quacking Legends', score: 3 }
+    },
+    players: [
+      { id: 'me', name: 'Giulia', team: phase === 'login' ? null : 'A' },
+      { id: 'x', name: 'Tom', team: phase === 'login' ? null : 'B' }
+    ],
+    votes: { A: shown, B: shown },
+    ownVote: shown ? wrong : null,
+    winner: phase === 'gameover' ? 'B' : null,
+    questionNumber: number,
+    winScore: 3,
+    stackId: set.id,
+    stacks: [
+      {
+        id: set.id,
+        name: set.id,
+        description: '',
+        total: 9,
+        used: 1,
+        tiers: { medium: 3, hard: 3, pro: 3 }
+      }
+    ],
+    difficulty: ['medium', 'hard', 'pro'],
+    deadline: phase === 'question' ? Date.now() + 60000 : null,
+    timerSeconds: 60,
+    ...(phase === 'login' || phase === 'ready' ? {} : { current: { ...q } }),
+    ...(shown ? { lastReveal: { correct: q.correct, results }, teamVotes: votes } : {}),
+    ...(phase === 'gameover'
+      ? { history: [{ ...q, number, setName: set.id, votes, results }] }
+      : {}),
+    ...more
+  };
+}
+
+// Opens a page at a size, with nothing drawn yet.
+async function openAt({ send, run, url }, width, height, page = '') {
   await send('Emulation.setDeviceMetricsOverride', {
     width,
     height,
@@ -45,9 +89,9 @@ async function openAt({ send, run, url }, width, height) {
     mobile: false
   });
   await run('window.leaving = true');
-  await send('Page.navigate', { url });
+  await send('Page.navigate', { url: url + '/' + page });
   await until(() => run(`!window.leaving && document.readyState === 'complete'`), 'the page');
   await run('document.fonts.ready.then(() => true)');
 }
 
-module.exports = { sets, total, drawQuestion, openAt };
+module.exports = { sets, total, drawQuestion, gameState, openAt };
