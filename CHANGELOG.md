@@ -5,10 +5,22 @@ from an older version of the technical overview.
 
 ## Unreleased
 
+### Added
+
+- A favicon with the two overlapping circles.
+
+### Changed
+
+- The browser never sends a form by itself, even if a page's scripts don't load. No password
+  was exposed before: the fields have no names, so there was nothing to send.
+
 ### Fixed
 
 - Pressing Join before the page was ready reloaded it and lost the code and the name. The
-  button now says "Connecting…" and the player joins as soon as there is a connection.
+  button now says "Connecting…" and the player joins as soon as there is a connection. The
+  big screen had the same problem.
+- Signing in on the host or admin page without a connection showed nothing. The button now
+  says "Connecting…", and a message appears if the server can't be reached.
 
 ## 1.14.0 (2026-12-23)
 

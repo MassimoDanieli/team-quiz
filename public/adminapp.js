@@ -2,6 +2,7 @@
 const socket = io();
 
 let suToken = sessionStorage.getItem('quizSuToken') || '';
+let signIn = null; // sent, or waiting for a connection, and not answered yet
 let pending = null; // what to say once the server confirms the last change
 let asking = null; // { kind: 'reset' | 'remove', username }
 
@@ -23,8 +24,21 @@ socket.on('connect', () => {
     show('conn', false);
     announce('Connected again.');
   }
-  if (suToken) socket.emit('super:resume', { token: suToken });
+  if (signIn) {
+    setText('suLoginError', ''); // it may say that the server can't be reached
+    socket.emit('super:login', signIn);
+  } else if (suToken) socket.emit('super:resume', { token: suToken });
 });
+
+socket.on('connect_error', () => {
+  if (signIn) setText('suLoginError', 'Can’t reach the server yet. Still trying…');
+});
+
+// Holds a sign-in until the server has answered it.
+function setSignIn(details) {
+  signIn = details;
+  showConnecting('suLoginBtn', !!details);
+}
 
 socket.on('disconnect', () => {
   if ($('superApp').hidden) return;
@@ -33,6 +47,7 @@ socket.on('disconnect', () => {
 });
 
 socket.on('superAuthOk', ({ token } = {}) => {
+  setSignIn(null);
   if (token) {
     suToken = token;
     sessionStorage.setItem('quizSuToken', token);
@@ -49,6 +64,7 @@ function forgetSession() {
 }
 
 socket.on('superAuthError', ({ reason }) => {
+  setSignIn(null);
   forgetSession();
   show('superApp', false);
   show('suSignOutBtn', false);
@@ -59,6 +75,7 @@ socket.on('superAuthError', ({ reason }) => {
 
 $('suLoginForm').onsubmit = (e) => {
   e.preventDefault();
+  if (signIn) return;
   const username = $('suUser').value.trim();
   const password = $('suPw').value;
   if (!username || !password) {
@@ -67,7 +84,10 @@ $('suLoginForm').onsubmit = (e) => {
     return;
   }
   setText('suLoginError', '');
-  socket.emit('super:login', { username, password });
+  setSignIn({ username, password });
+  announce('Connecting…');
+  // Without a connection yet, the 'connect' handler sends it.
+  if (socket.connected) socket.emit('super:login', signIn);
 };
 
 $('suSignOutBtn').onclick = () => {

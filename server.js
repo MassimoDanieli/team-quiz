@@ -50,7 +50,10 @@ const cspDirectives = {
   connectSrc: ["'self'"],
   objectSrc: ["'none'"],
   baseUri: ["'self'"],
-  frameAncestors: ["'none'"]
+  frameAncestors: ["'none'"],
+  // Every form is sent by its page's script. If that hasn't loaded, the browser must not
+  // send the form itself: a password could end up in the address, history and proxy logs.
+  formAction: ["'none'"]
 };
 // helmet injects upgrade-insecure-requests unless the key is present and null.
 if (!httpsHeaders) cspDirectives['upgrade-insecure-requests'] = null;

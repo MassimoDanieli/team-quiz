@@ -11,6 +11,7 @@
   <link rel="preload" href="/fonts/andika-700-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="/play.css" />
   <link rel="stylesheet" href="/host.css" />
+  <script src="/early.js"></script>
 </head>
 <body class="host">
   <svg class="sr" aria-hidden="true">
@@ -53,7 +54,7 @@
   <main class="join" id="superLogin" hidden>
     <div>
       <h1>Super-admin</h1>
-      <form id="suLoginForm" novalidate>
+      <form method="post" id="suLoginForm" novalidate>
         <h2>Sign in</h2>
         <label for="suUser">Username</label>
         <input id="suUser" autocomplete="username" aria-describedby="suLoginError" />
@@ -76,7 +77,7 @@
 
     <section class="block" aria-labelledby="createTitle">
       <h2 id="createTitle">Create an admin</h2>
-      <form id="createForm" novalidate>
+      <form method="post" id="createForm" novalidate>
         <div class="pair">
           <div><label for="newUser">Username</label><input id="newUser" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="createMsg" /></div>
           <div>
@@ -94,7 +95,7 @@
       <h2 id="adminsTitle" tabindex="-1">Admins</h2>
       <p class="note" id="adminMsg" hidden></p>
       <div id="adminList">Loading…</div>
-      <form class="ask" id="ask" aria-labelledby="askText" novalidate hidden>
+      <form method="post" class="ask" id="ask" aria-labelledby="askText" novalidate hidden>
         <p id="askText"></p>
         <div id="askPwWrap">
           <label for="askPw">New password (min 8 characters)</label>
