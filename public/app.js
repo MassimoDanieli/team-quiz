@@ -35,6 +35,7 @@ let joined = false;
 let joining = false; // Join was pressed and the server has not answered yet
 let myPublicId = null;
 let prev = null; // last rendered state, to work out what changed
+history.scrollRestoration = 'manual'; // render() decides what to show first
 let picked = null; // private selection, never sent before the lock
 let lockSent = false;
 let answersDrawn = '';
@@ -147,6 +148,7 @@ function forgetPlace() {
 }
 
 function leaveGame(msg) {
+  const wasIn = joined;
   askLeave(false);
   joined = false;
   setJoining(false);
@@ -155,6 +157,9 @@ function leaveGame(msg) {
   show('conn', false);
   showGame(false);
   showLoginError(msg);
+  if (!wasIn) return;
+  scrollTo(0, 0);
+  if (msg) $('loginError').scrollIntoView({ block: 'nearest' });
 }
 
 socket.on('connect', () => {
@@ -273,8 +278,8 @@ function render(s) {
   if (newQuestion) {
     picked = null;
     lockSent = false;
-    scrollTo(0, 0); // the last explanation may have been scrolled to
   }
+  const newPhase = newQuestion || !prev || prev.phase !== s.phase;
   // An update can remove the control that has focus; note it before drawing.
   const hadFocus = $('gameScreen').contains(document.activeElement);
 
@@ -303,20 +308,43 @@ function render(s) {
     }
   }
 
+  // Each phase starts with its important part: the lobby, the team, the question
+  // and the winner are at the top. Updates within a phase leave the page alone.
+  if (newPhase) scrollTo(0, 0);
+
   // Last, when nothing of the phase before is left on the page to be measured.
   // Starts again for a new question; after that only shrinks, so nothing jumps.
   if (s.phase === 'question') fitQuestion(s, team, !!team && !s.votes[team], newQuestion);
 
+  if (newPhase && s.phase === 'reveal' && revealed) showVerdict();
+
   announceChanges(s, team, newQuestion);
 
-  // Never take focus from something still on screen; only rescue lost focus.
+  // Never take focus from a control that is still there. Rescue lost focus, and
+  // let focus on the heading of the last phase move on to the new one.
   if (hadFocus) {
     const el = document.activeElement;
-    if (!el || el === document.body || !el.getClientRects().length) {
-      $(waiting ? 'lobbyTitle' : 'qtext').focus({ preventScroll: true });
-    }
+    const lost = !el || el === document.body || !el.getClientRects().length;
+    if (lost || (newPhase && el.tabIndex === -1)) focusHeading(s, waiting);
   }
   prev = s;
+}
+
+// The verdict comes after the answers. If it is off the screen, scroll just enough
+// to show it with its explanation, so the correct answer stays in view if it can.
+function showVerdict() {
+  if ($('verdict').getBoundingClientRect().bottom + 8 <= innerHeight) return;
+  const box = $('result').getBoundingClientRect();
+  scrollTo(0, scrollY + Math.min(box.bottom + 8 - innerHeight, box.top - 8));
+}
+
+function focusHeading(s, waiting) {
+  let el = $(waiting ? 'lobbyTitle' : s.phase === 'reveal' ? 'verdict' : 'qtext');
+  if (s.phase === 'gameover') {
+    el = $('outcome').querySelector('.winner-name');
+    el.tabIndex = -1;
+  }
+  el.focus({ preventScroll: true });
 }
 
 function playSounds(s, team) {
