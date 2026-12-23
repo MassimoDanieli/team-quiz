@@ -31,7 +31,23 @@ function registerSocketHandlers(io, manager) {
     if (!room) return;
     manager.touch(code);
     io.to(`${code}:hosts`).emit('state', room.engine.publicState('host'));
-    io.to(`${code}:players`).emit('state', room.engine.publicState('player'));
+    // One state per team, sent socket by socket: a team's locked answer must
+    // never reach the other team or the big screen before the reveal. Rooms
+    // live in this process, so every socket of the room is local. The team is
+    // looked up at send time, so a redraw cannot leave a stale membership.
+    const views = {};
+    for (const id of io.sockets.adapter.rooms.get(`${code}:players`) || []) {
+      const s = io.sockets.sockets.get(id);
+      if (!s) continue;
+      const team = playerTeam(room, s);
+      const key = team || 'none';
+      s.emit('state', (views[key] ||= room.engine.publicState('player', team)));
+    }
+  }
+
+  // The team of a player socket; null for spectators and unassigned players.
+  function playerTeam(room, socket) {
+    return socket.data.role === 'player' ? room.engine.teamOf(socket.data.playerId) : null;
   }
 
   function superSnapshot() {
@@ -86,6 +102,27 @@ function registerSocketHandlers(io, manager) {
     return null;
   }
 
+  // Cut a socket loose from the player it was speaking for.
+  function detachPlayer(socket) {
+    socket.leave(`${socket.data.code}:players`);
+    socket.data.role = null;
+    socket.data.code = null;
+    socket.data.playerId = null;
+  }
+
+  // One socket per player. A duplicated tab copies the id, and a dropped
+  // connection can linger here after its replacement has joined: the newest
+  // socket wins, and the older one can no longer vote or, by closing, mark
+  // the player as gone.
+  function replaceOlderSockets(socket, code, playerId) {
+    for (const id of [...(io.sockets.adapter.rooms.get(`${code}:players`) || [])]) {
+      const s = io.sockets.sockets.get(id);
+      if (!s || s === socket || s.data.playerId !== playerId) continue;
+      detachPlayer(s);
+      s.emit('replaced');
+    }
+  }
+
   // A join or spectate attempt with a code that matches no room.
   function badRoomCode(socket) {
     roomPasswordThrottle.recordFailure(
@@ -94,11 +131,14 @@ function registerSocketHandlers(io, manager) {
   }
 
   // Revoke every session of an admin and drop their live sockets out of the
-  // admin role. Used when the super-admin removes the account or resets its
-  // password: otherwise an old or stolen token keeps working for up to 12h.
-  function kickAdmin(username) {
+  // admin role, except `keep`. Used when the password changes or the account is
+  // removed: a revoked token alone would leave the tabs already open in charge.
+  function kickAdmin(username, keep = null) {
     sessions.revokeAllForAdmin(username);
+    const own = manager.findByAdmin(username);
     for (const s of io.sockets.sockets.values()) {
+      if (s === keep) continue;
+      if (own) s.leave(`${own.code}:hosts`); // whatever role it has now
       if (s.data.role === 'admin' && s.data.admin === username) {
         if (s.data.code) s.leave(`${s.data.code}:hosts`);
         s.data.role = null;
@@ -249,7 +289,10 @@ function registerSocketHandlers(io, manager) {
         return;
       }
       loginThrottle.recordSuccess(ip);
-      openAdminSession(socket, username, sessions.issue('admin', username));
+      // verify() ignores spaces around the name: keep the account's own spelling,
+      // or this session would not be found when the account's sessions are ended.
+      const name = String(username).trim();
+      openAdminSession(socket, name, sessions.issue('admin', name));
     });
 
     // Resume an admin session from a previously issued token — no password
@@ -276,9 +319,9 @@ function registerSocketHandlers(io, manager) {
       const r = admins.changePassword(socket.data.admin, current, next);
       if (r.ok) {
         logger.info({ username: socket.data.admin }, 'admin changed own password');
-        // Force every other signed-in session (other tab/device) to log in
-        // again with the new password, then issue this socket a fresh token.
-        sessions.revokeAllForAdmin(socket.data.admin);
+        // Sign out every other session (other tab/device) at once, then issue
+        // this socket a fresh token.
+        kickAdmin(socket.data.admin, socket);
         const token = sessions.issue('admin', socket.data.admin);
         socket.data.sessionToken = token;
         socket.emit('passwordChanged', { token });
@@ -355,19 +398,30 @@ function registerSocketHandlers(io, manager) {
         socket.emit('joinError', { reason: res.error });
         return;
       }
+      replaceOlderSockets(socket, c, playerId);
+      if (socket.data.role === 'player') detachPlayer(socket); // was in another game
       socket.data.role = 'player';
       socket.data.code = c;
       socket.data.playerId = playerId;
       socket.join(`${c}:players`);
       socket.emit('joined', { playerId, publicId: res.publicId, name: res.name, code: c });
-      socket.emit('state', room.engine.publicState('player'));
-      broadcastRoom(c);
+      broadcastRoom(c); // includes this socket, with its own team's view
     });
 
-    socket.on('team:vote', ({ answer } = {}) => {
+    socket.on('team:vote', ({ answer, question } = {}) => {
       if (socket.data.role !== 'player') return;
       const room = socket.data.code && manager.get(socket.data.code);
-      if (room && room.engine.vote(socket.data.playerId, answer)) broadcastRoom(socket.data.code);
+      if (room && room.engine.vote(socket.data.playerId, answer, question)) {
+        broadcastRoom(socket.data.code);
+      }
+    });
+
+    socket.on('player:leave', () => {
+      if (socket.data.role !== 'player') return;
+      const { code, playerId } = socket.data;
+      detachPlayer(socket);
+      const room = manager.get(code);
+      if (room && room.engine.leave(playerId)) broadcastRoom(code);
     });
 
     // ================= SPECTATOR (read-only big screen) =================

@@ -299,7 +299,7 @@ describe('game logic', () => {
     p.sock.close();
   });
 
-  test('/healthz reports ok', async () => {
+  test('/healthz says ok, and nothing about games or accounts', async () => {
     const body = await new Promise((res) => {
       http.get(server.url + '/healthz', (r) => {
         let d = '';
@@ -307,8 +307,7 @@ describe('game logic', () => {
         r.on('end', () => res(JSON.parse(d)));
       });
     });
-    assert.strictEqual(body.status, 'ok');
-    assert.ok(body.sets >= 1);
+    assert.deepStrictEqual(body, { status: 'ok' });
   });
 });
 
@@ -721,5 +720,62 @@ describe('room password throttling (v1.13.2)', () => {
     assert.strictEqual(ok, true, 'host login unaffected');
     again.sock.close();
     host.sock.close();
+  });
+});
+
+describe('host-configurable win score (v1.13.0)', () => {
+  let server;
+  before(async () => {
+    server = await startServer();
+  });
+  after(() => server.stop());
+
+  test('only the host can change the target; a player emitting host:setWinScore changes nothing', async () => {
+    const host = connect(server.url);
+    host.sock.emit('admin:login', { username: 'host', password: 'hostpass1' });
+    const code = await waitCode(host.st);
+    const p = connect(server.url);
+    try {
+      p.sock.emit('player:join', { playerId: 'p-' + Math.random(), name: 'Alice', code });
+      await waitFor(host.st, (s) => s.players.length >= 1);
+
+      host.sock.emit('host:setWinScore', { score: 5 });
+      await waitFor(p.st, (s) => s.winScore === 5);
+
+      p.sock.emit('host:setWinScore', { score: 1 });
+      await sleep(300);
+      assert.strictEqual(host.st.cur.winScore, 5, 'player must not change the target');
+      assert.strictEqual(p.st.cur.winScore, 5);
+    } finally {
+      host.sock.close();
+      p.sock.close();
+    }
+  });
+
+  test('the target is locked during a match: hostError, and it still decides the game', async () => {
+    // Same admin login resumes the same room, so the target may carry over from
+    // an earlier test: read it rather than assume the default.
+    const { host, a, b } = await setupMatch(server.url);
+    try {
+      const target = host.st.cur.winScore;
+      assert.ok(target > 1, 'precondition: one point must not win');
+      let err = null;
+      host.sock.on('hostError', (e) => (err = e));
+      host.sock.emit('host:setWinScore', { score: 1 });
+      await sleep(300);
+      assert.ok(err && /before the match starts/.test(err.reason), 'hostError sent');
+      assert.strictEqual(host.st.cur.winScore, target);
+
+      // One point would win with a target of 1; with the real target the match goes on.
+      const correct = host.st.cur.current.correct;
+      a.sock.emit('team:vote', { answer: correct });
+      b.sock.emit('team:vote', { answer: (correct + 1) % 4 });
+      await waitFor(host.st, (s) => s.phase === 'reveal' || s.phase === 'gameover');
+      assert.strictEqual(host.st.cur.phase, 'reveal');
+    } finally {
+      host.sock.close();
+      a.sock.close();
+      b.sock.close();
+    }
   });
 });

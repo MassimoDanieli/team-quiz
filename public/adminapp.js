@@ -1,26 +1,35 @@
 'use strict';
 const socket = io();
 
-let suUser = sessionStorage.getItem('quizSuUser') || '';
 let suToken = sessionStorage.getItem('quizSuToken') || '';
+let pending = null; // what to say once the server confirms the last change
+let asking = null; // { kind: 'reset' | 'remove', username }
 
-function esc(s) {
-  return String(s).replace(
-    /[&<>"]/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]
-  );
-}
+const $ = (id) => document.getElementById(id);
+const show = (id, on) => ($(id).hidden = !on);
+const setText = (id, text) => ($(id).textContent = text);
+const announce = (text) => setText('live', text);
+const count = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
 
-function attemptLogin() {
-  if (suToken) {
-    socket.emit('super:resume', { token: suToken });
-  } else {
-    document.getElementById('superLogin').style.display = 'block';
-  }
-}
-attemptLogin();
+// ---- Signing in ----
+if (!suToken) show('superLogin', true);
+fetch('/config')
+  .then((r) => r.json())
+  .then((c) => show('superOff', c.superEnabled === false))
+  .catch(() => {});
+
 socket.on('connect', () => {
-  if (suToken) attemptLogin();
+  if (!$('conn').hidden) {
+    show('conn', false);
+    announce('Connected again.');
+  }
+  if (suToken) socket.emit('super:resume', { token: suToken });
+});
+
+socket.on('disconnect', () => {
+  if ($('superApp').hidden) return;
+  show('conn', true);
+  announce('Connection lost. Reconnecting.');
 });
 
 socket.on('superAuthOk', ({ token } = {}) => {
@@ -28,146 +37,222 @@ socket.on('superAuthOk', ({ token } = {}) => {
     suToken = token;
     sessionStorage.setItem('quizSuToken', token);
   }
-  document.getElementById('superLogin').style.display = 'none';
-  document.getElementById('superApp').style.display = 'block';
+  $('suPw').value = '';
+  show('superLogin', false);
+  show('superApp', true);
+  show('suSignOutBtn', true);
 });
-socket.on('superAuthError', ({ reason }) => {
+
+function forgetSession() {
   suToken = '';
   sessionStorage.removeItem('quizSuToken');
-  document.getElementById('superApp').style.display = 'none';
-  document.getElementById('superLogin').style.display = 'block';
-  document.getElementById('suLoginError').textContent = reason || 'Sign-in failed';
-});
-socket.on('superError', ({ reason }) => {
-  const el = document.getElementById('createMsg');
-  el.style.color = 'var(--red)';
-  el.textContent = reason || 'Something went wrong';
-});
+}
 
-socket.on('superState', (s) => {
-  document.getElementById('statBadge').textContent =
-    s.admins.length + ' admins · ' + s.rooms.length + ' games';
-
-  const admins = s.admins;
-  const al = document.getElementById('adminList');
-  if (!admins.length) {
-    al.innerHTML = 'No admins yet. Create one above so someone can host.';
-  } else {
-    al.innerHTML =
-      '<table class="atable"><thead><tr><th>Username</th><th>Created</th><th>Active game</th><th></th></tr></thead><tbody>' +
-      admins
-        .map((a) => {
-          const created = a.createdAt ? new Date(a.createdAt).toLocaleDateString() : '—';
-          const room = a.activeRoom ? '<span class="tier medium">' + a.activeRoom + '</span>' : '—';
-          return (
-            '<tr><td><b>' +
-            esc(a.username) +
-            '</b></td><td>' +
-            created +
-            '</td><td>' +
-            room +
-            '</td>' +
-            '<td class="arow">' +
-            '<button class="btn secondary sm" data-reset="' +
-            esc(a.username) +
-            '">Reset password</button> ' +
-            '<button class="btn ghost sm" data-remove="' +
-            esc(a.username) +
-            '">Remove</button>' +
-            '</td></tr>'
-          );
-        })
-        .join('') +
-      '</tbody></table>';
-  }
-
-  const rl = document.getElementById('roomList');
-  if (!s.rooms.length) {
-    rl.textContent = 'None right now.';
-  } else {
-    rl.innerHTML =
-      '<table class="atable"><thead><tr><th>Code</th><th>Host</th><th>Phase</th><th>Players</th></tr></thead><tbody>' +
-      s.rooms
-        .map(
-          (r) =>
-            '<tr><td><span class="tier medium">' +
-            esc(r.code) +
-            '</span></td><td>' +
-            esc(r.hostAdmin || '—') +
-            '</td><td>' +
-            esc(r.phase) +
-            '</td><td>' +
-            r.players +
-            '</td></tr>'
-        )
-        .join('') +
-      '</tbody></table>';
-  }
-
-  // wire per-row buttons
-  al.querySelectorAll('[data-reset]').forEach((b) => {
-    b.onclick = () => {
-      const u = b.getAttribute('data-reset');
-      const pw = prompt('New password for "' + u + '" (min 8 characters):');
-      if (pw === null) return;
-      if (pw.length < 8) {
-        alert('Password must be at least 8 characters.');
-        return;
-      }
-      socket.emit('super:resetPassword', { username: u, password: pw });
-    };
-  });
-  al.querySelectorAll('[data-remove]').forEach((b) => {
-    b.onclick = () => {
-      const u = b.getAttribute('data-remove');
-      if (confirm('Remove admin "' + u + '"? Any game they are running will be closed.')) {
-        socket.emit('super:removeAdmin', { username: u });
-      }
-    };
-  });
+socket.on('superAuthError', ({ reason }) => {
+  forgetSession();
+  show('superApp', false);
+  show('suSignOutBtn', false);
+  show('conn', false);
+  show('superLogin', true);
+  setText('suLoginError', reason || 'Sign-in failed');
 });
 
-function doSuLogin() {
-  const u = document.getElementById('suUser').value.trim();
-  const v = document.getElementById('suPw').value;
-  if (!u || !v) {
-    document.getElementById('suLoginError').textContent = 'Enter username and password.';
+$('suLoginForm').onsubmit = (e) => {
+  e.preventDefault();
+  const username = $('suUser').value.trim();
+  const password = $('suPw').value;
+  if (!username || !password) {
+    setText('suLoginError', 'Enter username and password.');
+    $(username ? 'suPw' : 'suUser').focus();
     return;
   }
-  suUser = u;
-  sessionStorage.setItem('quizSuUser', u);
-  document.getElementById('suLoginError').textContent = '';
-  socket.emit('super:login', { username: u, password: v });
-}
-document.getElementById('suLoginBtn').onclick = doSuLogin;
-document.getElementById('suPw').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') doSuLogin();
-});
-document.getElementById('suUser').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') doSuLogin();
-});
-document.getElementById('suSignOutBtn').onclick = () => {
+  setText('suLoginError', '');
+  socket.emit('super:login', { username, password });
+};
+
+$('suSignOutBtn').onclick = () => {
   socket.emit('super:logout');
-  suToken = '';
-  sessionStorage.removeItem('quizSuToken');
+  forgetSession();
   location.reload();
 };
 
-document.getElementById('createBtn').onclick = () => {
-  const username = document.getElementById('newUser').value.trim();
-  const password = document.getElementById('newPw').value;
-  const msg = document.getElementById('createMsg');
+// ---- Changes ---- the server answers with superError (if any), then superState.
+function send(event, data, done) {
+  pending = done;
+  show('adminMsg', false);
+  setText('createMsg', '');
+  socket.emit(event, data);
+}
+
+socket.on('superError', ({ reason }) => {
+  const box = pending && pending.box;
+  pending = null;
+  setText(box || 'createMsg', reason || 'Something went wrong');
+});
+
+$('createForm').onsubmit = (e) => {
+  e.preventDefault();
+  const username = $('newUser').value.trim();
+  const password = $('newPw').value;
   if (password.length < 8) {
-    msg.style.color = 'var(--red)';
-    msg.textContent = 'Password must be at least 8 characters.';
+    setText('createMsg', 'Password must be at least 8 characters.');
+    $('newPw').focus();
     return;
   }
-  msg.style.color = 'var(--green)';
-  msg.textContent = 'Creating…';
-  socket.emit('super:createAdmin', { username, password });
-  document.getElementById('newUser').value = '';
-  document.getElementById('newPw').value = '';
-  setTimeout(() => {
-    if (msg.textContent === 'Creating…') msg.textContent = '';
-  }, 1500);
+  send(
+    'super:createAdmin',
+    { username, password },
+    {
+      text: 'Admin "' + username + '" created.',
+      after: () => {
+        $('createForm').reset();
+        $('newUser').focus();
+      }
+    }
+  );
 };
+
+// ---- Reset password and remove ---- asked inline, below the list.
+function ask(kind, username) {
+  asking = { kind, username };
+  show('adminMsg', false);
+  const reset = kind === 'reset';
+  setText(
+    'askText',
+    reset
+      ? 'New password for "' + username + '"'
+      : 'Remove admin "' + username + '"? Any game they are running will be closed.'
+  );
+  setText('askYes', reset ? 'Reset password' : 'Remove');
+  setText('askError', '');
+  $('askPw').value = '';
+  show('askPwWrap', reset);
+  show('ask', true);
+  $('ask').scrollIntoView({ block: 'nearest' });
+  $(reset ? 'askPw' : 'askNo').focus();
+}
+
+function closeAsk() {
+  if (!asking) return;
+  const { kind, username } = asking;
+  asking = null;
+  $('askPw').value = '';
+  show('ask', false);
+  // Back to the button that asked, or the heading if its row is gone.
+  const from = [...document.querySelectorAll('[data-' + kind + ']')].find(
+    (b) => b.dataset[kind] === username
+  );
+  (from || $('adminsTitle')).focus();
+}
+
+$('askNo').onclick = closeAsk;
+$('ask').addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeAsk();
+});
+$('ask').onsubmit = (e) => {
+  e.preventDefault();
+  const { kind, username } = asking;
+  if (kind === 'remove') {
+    send(
+      'super:removeAdmin',
+      { username },
+      { text: 'Admin "' + username + '" removed.', box: 'askError', after: closeAsk }
+    );
+    return;
+  }
+  const password = $('askPw').value;
+  if (password.length < 8) {
+    setText('askError', 'Password must be at least 8 characters.');
+    $('askPw').focus();
+    return;
+  }
+  send(
+    'super:resetPassword',
+    { username, password },
+    { text: 'Password reset for "' + username + '".', box: 'askError', after: closeAsk }
+  );
+};
+
+// ---- Lists ---- built with textContent: names come from people.
+function table(heads, rows) {
+  const t = document.createElement('table');
+  const head = t.createTHead().insertRow();
+  heads.forEach((h) => {
+    const th = document.createElement('th');
+    th.scope = 'col';
+    if (h) th.textContent = h;
+    else th.innerHTML = '<span class="sr">Actions</span>';
+    head.append(th);
+  });
+  const body = t.createTBody();
+  rows.forEach((cells) => {
+    const tr = body.insertRow();
+    cells.forEach((c, i) => {
+      const cell = document.createElement(i ? 'td' : 'th');
+      if (!i) cell.scope = 'row';
+      cell.append(c);
+      tr.append(cell);
+    });
+  });
+  // Explicit roles, because phones lay the rows out as a grid.
+  t.setAttribute('role', 'table');
+  t.querySelectorAll('thead, tbody').forEach((e) => e.setAttribute('role', 'rowgroup'));
+  t.querySelectorAll('tr').forEach((e) => e.setAttribute('role', 'row'));
+  t.querySelectorAll('thead th').forEach((e) => e.setAttribute('role', 'columnheader'));
+  t.querySelectorAll('tbody th').forEach((e) => e.setAttribute('role', 'rowheader'));
+  t.querySelectorAll('td').forEach((e) => e.setAttribute('role', 'cell'));
+  return t;
+}
+
+function rowButtons(username) {
+  const div = document.createElement('div');
+  div.className = 'actions';
+  [
+    ['reset', 'Reset password'],
+    ['remove', 'Remove']
+  ].forEach(([kind, label]) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = kind === 'remove' ? 'small-btn risk' : 'small-btn';
+    b.dataset[kind] = username;
+    b.textContent = label + '…';
+    b.setAttribute('aria-label', label + (kind === 'reset' ? ' for ' : ' ') + username);
+    b.onclick = () => ask(kind, username);
+    div.append(b);
+  });
+  return div;
+}
+
+socket.on('superState', ({ admins, rooms }) => {
+  setText('statBadge', count(admins.length, 'admin') + ' · ' + count(rooms.length, 'game'));
+
+  $('adminList').replaceChildren(
+    admins.length
+      ? table(
+          ['Username', 'Created', 'Active game', ''],
+          admins.map((a) => [
+            a.username,
+            a.createdAt ? new Date(a.createdAt).toLocaleDateString() : '—',
+            a.activeRoom || '—',
+            rowButtons(a.username)
+          ])
+        )
+      : 'No admins yet. Create one above so someone can host.'
+  );
+  $('roomList').replaceChildren(
+    rooms.length
+      ? table(
+          ['Code', 'Host', 'Phase', 'Players'],
+          rooms.map((r) => [r.code, r.hostAdmin || '—', r.phase, String(r.players)])
+        )
+      : 'None right now.'
+  );
+
+  if (!pending) return;
+  const { text, after } = pending;
+  pending = null;
+  after();
+  setText('adminMsg', text);
+  show('adminMsg', true);
+  announce(text);
+});

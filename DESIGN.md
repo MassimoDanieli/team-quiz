@@ -1,0 +1,177 @@
+---
+name: Team Quiz
+description: Calm, legible team quiz drawn like a 1970s modern-maths primer
+colors:
+  primer-green: "#e3f1e7"
+  board-ink: "#12302a"
+  board-ink-hover: "#1f4a41"
+  paper: "#ffffff"
+  quiet-rule: "#7fa393"
+  answer-green: "#c4e6cf"
+  error-red: "#a3261b"
+  error-tint: "#fbe9e6"
+  team-a-blue: "#2450b8"
+  team-b-orange: "#f07a2b"
+typography:
+  question:
+    fontFamily: "Andika, 'Andika Fallback', Verdana, sans-serif"
+    fontSize: "3.75rem"
+    fontWeight: 700
+    lineHeight: 1.18
+  answer:
+    fontFamily: "Andika, 'Andika Fallback', Verdana, sans-serif"
+    fontSize: "1.875rem"
+    fontWeight: 400
+    lineHeight: 1.25
+  body:
+    fontFamily: "Andika, 'Andika Fallback', Verdana, sans-serif"
+    fontSize: "1.25rem"
+    fontWeight: 400
+    lineHeight: 1.5
+rounded:
+  field: "0.625rem"
+  block: "0.75rem"
+  pill: "2em"
+components:
+  button-primary:
+    backgroundColor: "{colors.board-ink}"
+    textColor: "{colors.paper}"
+    typography: "{typography.answer}"
+    rounded: "{rounded.block}"
+  button-primary-hover:
+    backgroundColor: "{colors.board-ink-hover}"
+  answer:
+    backgroundColor: "{colors.paper}"
+    textColor: "{colors.board-ink}"
+    typography: "{typography.answer}"
+    rounded: "{rounded.block}"
+  answer-locked:
+    backgroundColor: "{colors.board-ink}"
+    textColor: "{colors.paper}"
+  answer-correct:
+    backgroundColor: "{colors.answer-green}"
+  answer-wrong:
+    backgroundColor: "{colors.error-tint}"
+---
+
+# Design System: Team Quiz
+
+## Overview
+
+**Creative North Star: "The Modern-Maths Primer"**
+
+Two teams are two sets. Each circle closes when its team commits, and the answer appears where they overlap. Everything else is quiet: flat colour, ink outlines, large schoolbook lettering and plenty of room to read and talk.
+
+This system covers the player screen (`public/play.css`), and on top of it the big screen (`public/spectate.css`) and the host panel (`public/host.css`). The super-admin page reuses the host panel's styles. The guide and technical overview use `public/docs.css`: one column of text, sections separated by ink rules, numbered steps in the same circles as the answer letters.
+
+**Key Characteristics:**
+- The question is the largest thing on screen; score and time stay small.
+- Flat and outlined, with no shadows for depth.
+- Every state has a shape and words as well as a colour.
+
+## Colors
+
+A pale green page with dark green ink, and two bright colours reserved for the teams.
+
+### Primary
+- **Board Ink** (#12302a): text, outlines, header, selection and the main button.
+
+### Secondary
+- **Team A Blue** (#2450b8) and **Team B Orange** (#f07a2b): team shapes only, always with their pattern. Blue has white dots; orange has ink stripes.
+
+### Neutral
+- **Primer Green** (#e3f1e7): the page.
+- **Paper** (#ffffff): answers, inputs and the explanation.
+- **Quiet Rule** (#7fa393): outlines of answers nobody chose, after the reveal.
+- **Answer Green** (#c4e6cf): the correct answer.
+- **Error Red** (#a3261b) on **Error Tint** (#fbe9e6): wrong answers and errors.
+
+### Named Rules
+**The Team Colours Rule.** Blue and orange mean Team A and Team B. Never use them for buttons, links, selection or results.
+
+**The Never Colour Alone Rule.** Hide the colour and every state must still be readable from its border, mark and words.
+
+**The Still Bar Rule.** The top bar has one height, type size and set of positions on every page, signed in or not. The current page gets an underline and nothing else. In a game it shows game details in the same space. It is defined once, in `public/play.css`; only the big screen has its own.
+
+## Typography
+
+**Display and Body Font:** Andika, self-hosted in `public/fonts` and preloaded. Until it arrives, "Andika Fallback" stands in: Arial scaled to the same widths and heights, so text does not jump. It was drawn for people learning to read, so similar letters stay distinct.
+
+### Hierarchy
+
+| Window width | Question | Answers | Body |
+|---|---|---|---|
+| Under 40rem | 1.75rem | 1.25rem | 1.125rem |
+| 40rem and up | 2.25rem | 1.5rem | 1.125rem |
+| 68.75rem and up | 3.75rem | 1.875rem | 1.25rem |
+| 106rem and up | 4.25rem | 2.75rem | 1.625rem |
+
+Questions over 80 characters use 84% of the question size. After the reveal the question drops to 60%, so the explanation fits on screen.
+
+## Layout
+
+- Wide windows have two columns: the question side, and a 19.75rem team column (25rem on projectors). Narrow windows stack them in that order.
+- Answers use one column. They go two by two only from 68.75rem and when all four are 40 characters or fewer.
+- The lock button, with the clock or time warning, stays pinned to the bottom of windows at least 17rem tall, including phones held sideways.
+
+### Big screen
+- The page is one slide that never scrolls. Every size is a multiple of `--u`, 1% of a 16:9 slide's width, so a 1280x720 share and a 1920x1080 projector show the same picture.
+- `--fit` scales the question side from 1.25 down to 0.5 and takes the largest size that fits. Name lists too long even at 0.5 end in "and 12 more".
+- The team column keeps a fixed size: names at 1.8u, score and clock at 3.6u. Long team names shrink the circles, never the score or clock.
+- Under 60rem wide or 30rem tall (small or zoomed-in windows) it stacks and scrolls like the player screen.
+- After the match the recap shows one question at a time, with buttons or the arrow keys.
+
+### Host panel
+- Denser: body 1rem, question 1.5rem, answers 1.0625rem. From 64rem wide, the running match is on the left and the settings are on the right.
+- One main button per phase, always in the same place: Draw teams, Start game, Next question, Play again. During a question it is an outlined "Reveal now", because the answer normally shows by itself, and it asks first if a team is still talking. It ignores clicks for 0.7 seconds after a phase change, so a late click can't skip a step.
+- The correct answer stays hidden behind "Show answer" on every new question, so the window can be shared in a call.
+- Actions that end or erase something sit in their own dashed red block, end in "…", and ask for confirmation beside the button, with the focus on Cancel.
+
+## Elevation & Depth
+
+Flat. Depth comes from outlines and fills, never from shadows.
+
+## Shapes
+
+Circles carry identity: team sets, answer letters and lobby names. Blocks have gentle corners (0.75rem). Outlines are 2px ink. Dashed means open, unavailable or wrong; solid means settled; double means correct.
+
+## Components
+
+### Answers
+- **Open:** white, 2px ink outline, letter in a circle. Built on native radio buttons.
+- **Selected:** 4px inner outline and a filled letter.
+- **Locked:** solid ink, white text, padlock, "Your team's answer".
+- **Correct:** green, double ink border, tick, "Correct answer".
+- **Wrong:** pale red, dashed red border, cross, and who chose it.
+
+### Buttons
+Solid ink with white text. Unavailable buttons lose their fill and get a dashed outline, and stay focusable.
+
+### Time warning
+For the last 10 seconds, only while the team hasn't locked: a white box with a 4px ink outline, a clock and the seconds left, next to the lock button. It comes with one soft note that follows the sound setting. It never flashes.
+
+On the big screen the same moment is quieter: the clock gets an outlined white box, with no sound.
+
+### Inputs
+White, 2px ink outline, label above, hint below. Errors use a 4px dashed red border and a written message.
+
+### Team sets (signature)
+The outline is always in the team's colour, with an ink edge so orange stands out from the green. Dashed and empty means still talking; solid and filled with the pattern means locked in. At the reveal each team's letter sits on a white disc in its own part, or a dash if it gave no answer. When both teams chose the same answer, its letter appears once, in the overlap. The team list beside it always gives the same facts as text.
+
+### Winner
+A block of the winning team's colour and pattern around a white panel with the name and the score, which appears nowhere else on that screen. A tie shows both patterns. It opens once in 0.6 seconds, or at once with reduced motion.
+
+### Focus
+A 4px ink outline with a gap; white inside the header.
+
+## Do's and Don'ts
+
+### Do:
+- **Do** keep the question at least twice the size of the score and time labels on wide windows.
+- **Do** announce live changes through the single polite `#live` region.
+- **Do** update only what changed, so focus and selection survive each server update.
+
+### Don't:
+- **Don't** show which answer a team locked to anyone outside that team before the reveal.
+- **Don't** use countdown drama, confetti or flashing.
+- **Don't** put text directly on the dot or stripe patterns.

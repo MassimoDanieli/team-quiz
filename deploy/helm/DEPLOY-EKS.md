@@ -168,17 +168,15 @@ helm template team-quiz deploy/helm/team-quiz -n early-talent | kubectl apply --
 # 2. The pod is up and knows its own state
 kubectl -n early-talent get pods -l app.kubernetes.io/name=team-quiz
 kubectl -n early-talent port-forward svc/team-quiz 8080:80 &
-curl -s localhost:8080/healthz | jq
+curl -s localhost:8080/healthz          # {"status":"ok"}
+kubectl -n early-talent logs deploy/team-quiz | grep "Quiz server listening"
 ```
 
-`/healthz` is the one thing to look at:
+`/healthz` is public, so it only says that the server is up. The startup log line has the
+details:
 
-```json
-{ "status": "ok", "sets": 18, "rooms": 0, "admins": 1, "replica": "team-quiz-xxx", "redis": false }
-```
-
-- `sets: 18` — the question library loaded (a stray `._*.json` file from a macOS copy
-  will crash this at startup; the loader now ignores dotfiles).
+- `sets: 18` — the question library loaded.
 - **`admins: 1` or more** — if this is `0`, nobody can host a game. This is the single
-  most important number on this page.
-- `replica` — which pod answered. Useful the day room affinity lands.
+  most important number on this page. It is the count at startup; for the current list,
+  sign in at `/admin.html`.
+- `redis` — whether shared state is on.

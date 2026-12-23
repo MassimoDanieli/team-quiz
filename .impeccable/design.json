@@ -1,0 +1,151 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-22T23:30:00Z",
+  "title": "Design System: Team Quiz",
+  "extensions": {
+    "colorMeta": {
+      "board-ink": {
+        "role": "primary",
+        "displayName": "Board Ink",
+        "canonical": "#12302a"
+      },
+      "team-a-blue": {
+        "role": "secondary",
+        "displayName": "Team A Blue",
+        "canonical": "#2450b8"
+      },
+      "team-b-orange": {
+        "role": "secondary",
+        "displayName": "Team B Orange",
+        "canonical": "#f07a2b"
+      },
+      "primer-green": {
+        "role": "neutral",
+        "displayName": "Primer Green",
+        "canonical": "#e3f1e7"
+      }
+    },
+    "typographyMeta": {
+      "question": {
+        "displayName": "Question",
+        "purpose": "The question; nothing else is this large."
+      },
+      "answer": {
+        "displayName": "Answer",
+        "purpose": "Answers and the main button."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Hints, explanations and team status."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "set-close",
+        "value": "0.5s cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "A team circle filling when it locks; off with reduced motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "window",
+        "value": "40rem"
+      },
+      {
+        "name": "wide",
+        "value": "68.75rem"
+      },
+      {
+        "name": "projector",
+        "value": "106rem"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Main action.",
+      "html": "<button class=\"ds-btn\">Lock in B for the team</button>",
+      "css": ".ds-btn{background:#12302a;color:#fff;border:3px solid #12302a;border-radius:12px;font:700 24px/1.2 Andika,Verdana,sans-serif;padding:.7em 1.2em;cursor:pointer}.ds-btn:hover,.ds-btn:active{background:#1f4a41}.ds-btn:focus-visible{outline:4px solid #12302a;outline-offset:4px}.ds-btn[aria-disabled=true]{background:transparent;color:#12302a;border-style:dashed}"
+    },
+    {
+      "name": "Unavailable button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Focusable, but not ready.",
+      "html": "<button class=\"ds-btn\" aria-disabled=\"true\">Pick an answer</button>",
+      "css": ".ds-btn{background:#12302a;color:#fff;border:3px solid #12302a;border-radius:12px;font:700 24px/1.2 Andika,Verdana,sans-serif;padding:.7em 1.2em;cursor:pointer}.ds-btn:hover,.ds-btn:active{background:#1f4a41}.ds-btn:focus-visible{outline:4px solid #12302a;outline-offset:4px}.ds-btn[aria-disabled=true]{background:transparent;color:#12302a;border-style:dashed}"
+    },
+    {
+      "name": "Answer",
+      "kind": "custom",
+      "refersTo": "answer",
+      "description": "An open answer.",
+      "html": "<div class=\"ds-ans\"><span class=\"ds-key\">A</span>git revert</div>",
+      "css": ".ds-ans{display:flex;align-items:center;gap:14px;background:#fff;color:#12302a;border:2px solid #12302a;border-radius:12px;padding:12px 16px;font:400 24px/1.25 Andika,Verdana,sans-serif}.ds-key{width:1.7em;height:1.7em;display:grid;place-items:center;border:2px solid currentColor;border-radius:50%;font-weight:700}"
+    },
+    {
+      "name": "Locked answer",
+      "kind": "custom",
+      "refersTo": "answer-locked",
+      "description": "The team's locked answer.",
+      "html": "<div class=\"ds-ans ds-locked\"><span class=\"ds-key\">B</span>git revert</div>",
+      "css": ".ds-ans{display:flex;align-items:center;gap:14px;background:#fff;color:#12302a;border:2px solid #12302a;border-radius:12px;padding:12px 16px;font:400 24px/1.25 Andika,Verdana,sans-serif}.ds-key{width:1.7em;height:1.7em;display:grid;place-items:center;border:2px solid currentColor;border-radius:50%;font-weight:700}.ds-locked{background:#12302a;color:#fff}"
+    },
+    {
+      "name": "Correct answer",
+      "kind": "custom",
+      "refersTo": "answer-correct",
+      "description": "After the reveal.",
+      "html": "<div class=\"ds-ans ds-ok\"><span class=\"ds-key\">B</span>git revert</div>",
+      "css": ".ds-ans{display:flex;align-items:center;gap:14px;background:#fff;color:#12302a;border:2px solid #12302a;border-radius:12px;padding:12px 16px;font:400 24px/1.25 Andika,Verdana,sans-serif}.ds-key{width:1.7em;height:1.7em;display:grid;place-items:center;border:2px solid currentColor;border-radius:50%;font-weight:700}.ds-ok{background:#c4e6cf;border:8px double #12302a}"
+    },
+    {
+      "name": "Wrong answer",
+      "kind": "custom",
+      "refersTo": "answer-wrong",
+      "description": "After the reveal.",
+      "html": "<div class=\"ds-ans ds-no\"><span class=\"ds-key\">C</span>git reset</div>",
+      "css": ".ds-ans{display:flex;align-items:center;gap:14px;background:#fff;color:#12302a;border:2px solid #12302a;border-radius:12px;padding:12px 16px;font:400 24px/1.25 Andika,Verdana,sans-serif}.ds-key{width:1.7em;height:1.7em;display:grid;place-items:center;border:2px solid currentColor;border-radius:50%;font-weight:700}.ds-no{background:#fbe9e6;border:4px dashed #a3261b}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Modern-Maths Primer",
+    "overview": "Two teams are two sets. Each circle closes when its team commits, and the answer appears where they overlap. Everything else is quiet: flat colour, ink outlines, large schoolbook lettering and plenty of room to read and talk.\n\nThis system covers every page: the player screen (`public/play.css`), and on top of it the big screen (`public/spectate.css`), the host and super-admin pages (`public/host.css`), and the guide and technical overview (`public/docs.css`).",
+    "keyCharacteristics": [
+      "The question is the largest thing on screen; score and time stay small.",
+      "Flat and outlined, with no shadows for depth.",
+      "Every state has a shape and words as well as a colour."
+    ],
+    "rules": [
+      {
+        "name": "The Team Colours Rule",
+        "body": "Blue and orange mean Team A and Team B. Never use them for buttons, links, selection or results.",
+        "section": "colors"
+      },
+      {
+        "name": "The Never Colour Alone Rule",
+        "body": "Hide the colour and every state must still be readable from its border, mark and words.",
+        "section": "colors"
+      }
+    ],
+    "dos": [
+      "Do keep the question at least twice the size of the score and time labels on wide windows.",
+      "Do announce live changes through the single polite `#live` region.",
+      "Do update only what changed, so focus and selection survive each server update."
+    ],
+    "donts": [
+      "Don't show which answer a team locked to anyone outside that team before the reveal.",
+      "Don't use countdown drama, confetti or flashing.",
+      "Don't put text directly on the dot or stripe patterns."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "aad55427114de8bb2e0d4aea72551864559693451b8169269ad71d58f0bf7aed"
+  }
+}

@@ -10,10 +10,10 @@ const { cleanName, validAnswer } = require('./validation');
 const WIN_SCORE_MIN = 1;
 const WIN_SCORE_MAX = 20;
 
+// Number.isInteger never coerces, so null, true, '8' and [4] all take the default.
 function clampWinScore(n) {
-  const v = Number(n);
-  if (!Number.isInteger(v)) return 3;
-  return Math.min(WIN_SCORE_MAX, Math.max(WIN_SCORE_MIN, v));
+  if (!Number.isInteger(n)) return 3;
+  return Math.min(WIN_SCORE_MAX, Math.max(WIN_SCORE_MIN, n));
 }
 
 // Encapsulates the whole game state machine.
@@ -35,6 +35,8 @@ class GameEngine {
       for (const q of sets[id].questions) c[q.difficulty || 'hard']++;
       this.tierCounts[id] = c;
     }
+    this.asked = new Set(); // keys of the questions asked in this match
+    this.lastAsked = null; // key of the latest question; outlives the match
     this.game = this._fresh({});
   }
 
@@ -108,6 +110,12 @@ class GameEngine {
     return true;
   }
 
+  // The player gave the place up: the id no longer brings the team back.
+  // A vote their team already locked stands.
+  leave(playerId) {
+    return !!this.game.players[playerId] && delete this.game.players[playerId];
+  }
+
   // ---- Host controls ----
   drawTeams() {
     const g = this.game;
@@ -134,6 +142,7 @@ class GameEngine {
     g.questionNumber = 0;
     g.history = [];
     g.endedByHost = false;
+    this.asked.clear();
     this._nextQuestion();
     return { ok: true };
   }
@@ -144,21 +153,45 @@ class GameEngine {
     return { ok: true };
   }
 
-  _nextQuestion() {
-    const g = this.game;
-    const set = this.sets[g.stackId] || this.sets[this.defaultStack];
-    // Difficulty filter; if the set has no questions in the chosen tiers, fall back to all.
-    let pool = set.questions.filter((q) => g.difficulty.includes(q.difficulty || 'hard'));
+  // Picks from the chosen set and tiers: never asked before if possible, else
+  // not in this match, and never the question that was just on screen.
+  _draw(set) {
+    const key = (q) => set.id + '/' + q.id;
+    // If the set has no questions in the chosen tiers, fall back to all.
+    let pool = set.questions.filter((q) => this.game.difficulty.includes(q.difficulty || 'hard'));
     if (pool.length === 0) pool = set.questions;
+
+    // This match has had them all: a second round is the only way on.
+    if (pool.every((q) => this.asked.has(key(q)))) pool.forEach((q) => this.asked.delete(key(q)));
+
     const used = this.store.getUsed(set.id);
     let unused = pool.filter((q) => !used.includes(q.id));
     if (unused.length === 0) {
-      this.store.resetUsed(set.id);
-      unused = pool.slice();
+      // Only these tiers ran out; the others keep their history.
+      this.store.resetUsed(
+        set.id,
+        pool.map((q) => q.id)
+      );
+      unused = pool;
     }
-    const q = unused[Math.floor(Math.random() * unused.length)];
+
+    const notLast = (q) => key(q) !== this.lastAsked;
+    const fresh = (q) => notLast(q) && !this.asked.has(key(q));
+    // `unused` can hold only questions from this match, after a history reset.
+    const from = [unused.filter(fresh), pool.filter(fresh), pool.filter(notLast), pool].find(
+      (list) => list.length > 0
+    );
+    const q = from[Math.floor(Math.random() * from.length)];
+    this.asked.add(key(q));
+    this.lastAsked = key(q);
     this.store.markUsed(set.id, q.id);
-    g.current = q;
+    return q;
+  }
+
+  _nextQuestion() {
+    const g = this.game;
+    const set = this.sets[g.stackId] || this.sets[this.defaultStack];
+    g.current = this._draw(set);
     g.currentSetId = set.id;
     g.votes = { A: null, B: null };
     g.lastReveal = null;
@@ -230,12 +263,12 @@ class GameEngine {
   // Host-configurable target score, per room. Only settable before the match is
   // under way: lowering it mid-match would hand out a retroactive win, and
   // raising it while a team sits one point from the line is just as unfair.
+  // Only a real number is accepted: no coercion of true, '5' or [4] off the socket.
   setWinScore(score) {
-    const n = Number(score);
-    if (!Number.isInteger(n) || n < WIN_SCORE_MIN || n > WIN_SCORE_MAX) return false;
+    if (!Number.isInteger(score) || score < WIN_SCORE_MIN || score > WIN_SCORE_MAX) return false;
     const phase = this.game.phase;
     if (phase !== 'login' && phase !== 'ready') return false;
-    this.winScore = n;
+    this.winScore = score;
     return true;
   }
 
@@ -248,8 +281,11 @@ class GameEngine {
     return true;
   }
 
-  vote(playerId, answer) {
+  // `question` (optional) is the question number the client was answering, so a
+  // vote delayed by the network cannot land on the following question.
+  vote(playerId, answer, question) {
     const g = this.game;
+    if (question !== undefined && question !== g.questionNumber) return false;
     const p = playerId && g.players[playerId];
     if (!p || !p.team) return false; // spectators / unassigned can't vote
     const team = p.team;
@@ -320,8 +356,15 @@ class GameEngine {
     return false;
   }
 
+  teamOf(playerId) {
+    const p = playerId && this.game.players[playerId];
+    return p ? p.team : null;
+  }
+
   // ---- State view ----
-  publicState(role) {
+  // `team` is the viewer's own team ('A' | 'B'), if any. It unlocks `ownVote`,
+  // the answer that team locked; everyone else only learns that it voted.
+  publicState(role, team = null) {
     const g = this.game;
     const players = this.connectedPlayers().map((p) => ({
       id: p.publicId,
@@ -336,6 +379,7 @@ class GameEngine {
       },
       players,
       votes: { A: g.votes.A !== null, B: g.votes.B !== null },
+      ownVote: team === 'A' || team === 'B' ? g.votes[team] : null,
       winner: g.winner,
       questionNumber: g.questionNumber,
       winScore: this.winScore,

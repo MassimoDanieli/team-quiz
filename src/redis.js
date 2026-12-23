@@ -5,12 +5,12 @@
 // and this module hands back nulls. That keeps `npm start`, the tests and the
 // plain Docker Compose setup exactly as they were.
 //
-// When REDIS_URL *is* set (the multi-replica / EKS case), Redis becomes the
-// source of truth for the two pieces of state that must be shared across pods:
+// When REDIS_URL *is* set, Redis becomes the source of truth for the two pieces
+// of state that are not tied to one game:
 //   - which questions have already been asked (store.js)
 //   - the admin accounts (src/admins.js)
-// Game state itself stays in each pod's memory — rooms are sharded by room code
-// at the ingress (see the Helm chart), so exactly one pod owns any given game.
+// Game state itself stays in this process's memory, so run one replica only: see
+// docs/scaling.md for what is missing for more.
 
 const Redis = require('ioredis');
 const logger = require('./logger');

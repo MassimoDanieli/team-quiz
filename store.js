@@ -15,7 +15,7 @@
 //   - updated immediately on our own writes (write-through)
 //   - refreshed when ANOTHER replica publishes a change (pub/sub invalidation)
 //
-// Writes use native atomic Redis ops (SADD / DEL), never read-modify-write, so
+// Writes use native atomic Redis ops (SADD / SREM / DEL), never read-modify-write, so
 // two replicas marking questions used at the same time cannot clobber each other.
 // The only cost is a sub-millisecond window where a replica's cache is stale --
 // harmless here: the worst case is a question repeating once across two games.
@@ -69,9 +69,10 @@ const fileBackend = {
       writeFile(s);
     }
   },
-  resetUsed(stackId) {
+  resetUsed(stackId, ids) {
     const s = readFile();
-    s.usedByStack[stackId] = [];
+    const used = s.usedByStack[stackId] || [];
+    s.usedByStack[stackId] = ids ? used.filter((id) => !ids.includes(id)) : [];
     writeFile(s);
   },
   describe() {
@@ -139,11 +140,13 @@ function makeRedisBackend() {
         .catch((err) => logger.error({ err: err.message, stackId, id }, 'store: markUsed failed'));
     },
 
-    resetUsed(stackId) {
-      cache.set(stackId, new Set());
+    resetUsed(stackId, ids) {
+      const kept = ids ? [...(cache.get(stackId) || [])].filter((id) => !ids.includes(id)) : [];
+      cache.set(stackId, new Set(kept));
       const c = redis.getClient();
       if (!c) return;
-      c.del(KEY_PREFIX + stackId)
+      const key = KEY_PREFIX + stackId;
+      (ids ? c.srem(key, ...ids) : c.del(key))
         .then(() => c.publish(CHANNEL, stackId))
         .catch((err) => logger.error({ err: err.message, stackId }, 'store: resetUsed failed'));
     },
@@ -162,7 +165,8 @@ module.exports = {
   init: () => backend.init(),
   getUsed: (stackId) => backend.getUsed(stackId),
   markUsed: (stackId, id) => backend.markUsed(stackId, id),
-  resetUsed: (stackId) => backend.resetUsed(stackId),
+  // `ids` (optional) clears only those questions; without it, the whole set.
+  resetUsed: (stackId, ids) => backend.resetUsed(stackId, ids),
   filePath: () => backend.describe(),
   usingRedis: () => redis.enabled()
 };

@@ -4,375 +4,223 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Team Quiz — Technical Overview</title>
-    <style>
-      :root {
-        --canvas: #0d1117;
-        --card: #161b22;
-        --line: #30363d;
-        --line-muted: #21262d;
-        --ink: #e6edf3;
-        --muted: #8b949e;
-        --faint: #6e7681;
-        --accent: #58a6ff;
-        --green: #3fb950;
-        --gold: #d29922;
-        --teamA: #58a6ff;
-        --teamB: #f0883e;
-        --mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
-      }
-      * { box-sizing: border-box; margin: 0; padding: 0; }
-      body {
-        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif;
-        color: var(--ink);
-        background: var(--canvas);
-        min-height: 100vh;
-        line-height: 1.65;
-        -webkit-font-smoothing: antialiased;
-      }
-      .wrap { max-width: 820px; margin: 0 auto; padding: 34px 18px 80px; }
-      h1 { font-size: 1.7rem; font-weight: 600; letter-spacing: -0.01em; }
-      h2 {
-        font-size: 1.15rem;
-        font-weight: 600;
-        margin: 34px 0 12px;
-        padding-bottom: 8px;
-        border-bottom: 1px solid var(--line);
-      }
-      h3 { font-size: 0.98rem; font-weight: 600; margin: 18px 0 6px; color: var(--ink); }
-      p { margin: 10px 0; }
-      .lead { color: var(--muted); margin: 12px 0 6px; font-size: 1.02rem; }
-      .meta { color: var(--faint); font-size: 0.86rem; margin-top: 10px; }
-      a { color: var(--accent); text-decoration: none; }
-      a:hover { text-decoration: underline; }
-      code {
-        font-family: var(--mono);
-        font-size: 0.86em;
-        background: var(--card);
-        border: 1px solid var(--line);
-        border-radius: 6px;
-        padding: 1px 6px;
-      }
-      pre {
-        font-family: var(--mono);
-        font-size: 0.82rem;
-        line-height: 1.5;
-        background: var(--card);
-        border: 1px solid var(--line);
-        border-radius: 10px;
-        padding: 16px 18px;
-        overflow-x: auto;
-        color: var(--ink);
-        margin: 12px 0;
-      }
-      ul { margin: 8px 0 8px 2px; list-style: none; }
-      ul li { padding: 4px 0 4px 20px; position: relative; }
-      ul li::before { content: '—'; position: absolute; left: 0; color: var(--faint); }
-      strong { color: var(--ink); font-weight: 600; }
-      .badges { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 4px; }
-      .badge {
-        font-family: var(--mono);
-        font-size: 0.74rem;
-        padding: 3px 9px;
-        border-radius: 999px;
-        border: 1px solid var(--line);
-        color: var(--muted);
-        background: var(--card);
-      }
-      .toc {
-        background: var(--card);
-        border: 1px solid var(--line);
-        border-radius: 12px;
-        padding: 16px 20px;
-        margin: 22px 0;
-        columns: 2;
-        column-gap: 28px;
-      }
-      .toc a { display: block; padding: 3px 0; font-size: 0.9rem; }
-      dl { margin: 8px 0; }
-      dt { font-weight: 600; margin-top: 12px; }
-      dd { color: var(--muted); margin: 2px 0 0 0; }
-      .foot { color: var(--faint); font-size: 0.85rem; margin-top: 40px; text-align: center; }
-      @media (max-width: 560px) { .toc { columns: 1; } }
-    
-/* --- shared site nav --- */
-.sitenav {
-  position: sticky; top: 0; z-index: 50;
-  background: var(--card);
-  border-bottom: 1px solid var(--line);
-}
-.sitenav-inner {
-  max-width: 900px; margin: 0 auto;
-  padding: 12px 18px;
-  display: flex; align-items: center; justify-content: space-between;
-  gap: 12px; flex-wrap: wrap;
-}
-.sitenav-brand {
-  color: var(--ink); font-weight: 600; text-decoration: none;
-  font-size: 0.95rem; letter-spacing: -0.01em;
-  display: flex; align-items: center; gap: 8px;
-}
-.sitenav-links { display: flex; gap: 4px; flex-wrap: wrap; }
-.sitenav-links a {
-  color: var(--muted); text-decoration: none;
-  font-size: 0.85rem; font-weight: 500;
-  padding: 6px 10px; border-radius: 6px;
-  border: 1px solid transparent;
-}
-.sitenav-links a:hover { color: var(--ink); background: var(--line-muted); }
-.sitenav-links a.active {
-  color: var(--ink); background: var(--accent-subtle, rgba(56,139,253,0.15));
-  border-color: var(--line);
-}
-    
-      .footnav {
-        margin-top: 18px; padding-top: 18px;
-        border-top: 1px solid var(--line-muted);
-        display: flex; gap: 16px; flex-wrap: wrap;
-      }
-      .footnav a { color: var(--accent); text-decoration: none; font-size: 0.9rem; }
-      .footnav a:hover { text-decoration: underline; }
-    </style>
+    <meta name="theme-color" content="#12302A" />
+    <link rel="preload" href="/fonts/andika-400-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/andika-700-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/play.css" />
+    <link rel="stylesheet" href="/docs.css" />
   </head>
-  <body>
-  <nav class="sitenav">
-    <div class="sitenav-inner">
-      <a class="sitenav-brand" href="/index.html">🎯 Team Quiz</a>
-      <div class="sitenav-links">
-        <a href="/index.html">Play</a>
-        <a href="/host.html">Host</a>
-        <a href="/guide.html">How to run it</a>
-        <a href="/tech.html" class="active">Technical overview</a>
-        <a href="/admin.html">Admin</a>
-      </div>
-    </div>
-  </nav>
-    <div class="wrap">
+  <body class="docs">
+  <header class="bar">
+    <a class="brand" href="/index.html">Team Quiz</a>
+    <nav aria-label="Site">
+      <a href="/index.html">Play</a>
+      <a href="/host.html">Host</a>
+      <a href="/guide.html">How to run it</a>
+      <a href="/tech.html" aria-current="page">Technical overview</a>
+      <a href="/admin.html">Admin</a>
+    </nav>
+  </header>
+    <main class="doc">
       <h1>Team Quiz — Technical Overview</h1>
       <p class="lead">
-        A real-time, two-team quiz application built for early-talent onboarding sessions, and
-        hardened from working prototype to a professional, maintainable tool.
+        Team Quiz is a live quiz for two teams, built for onboarding sessions. It is a Node.js
+        server with plain HTML, CSS and JavaScript pages that update in real time.
       </p>
-      <div class="badges">
-        <span class="badge">Node.js</span>
-        <span class="badge">Express</span>
-        <span class="badge">Socket.IO</span>
-        <span class="badge">Helmet</span>
-        <span class="badge">pino</span>
-        <span class="badge">Terraform</span>
-        <span class="badge">AWS EC2</span>
-        <span class="badge">nginx + HTTPS</span>
-        <span class="badge">GitHub Actions</span>
-      </div>
-      <p class="meta">Author: Max Danieli · Onboarding programme tooling</p>
+      <p class="meta">Author: Max Danieli</p>
 
-      <div class="toc">
-        <a href="#what">1. What it is</a>
-        <a href="#flow">2. How the game works</a>
-        <a href="#arch">3. Architecture</a>
-        <a href="#sets">4. Question sets</a>
-        <a href="#frontend">5. Front-ends</a>
-        <a href="#security">6. Security &amp; hardening</a>
-        <a href="#testing">7. Testing</a>
-        <a href="#ci">8. Code quality &amp; CI</a>
-        <a href="#deploy">9. Deployment &amp; operations</a>
-        <a href="#structure">10. Project structure</a>
-        <a href="#decisions">11. Design decisions</a>
-        <a href="#next">12. Possible next steps</a>
-      </div>
+      <nav class="toc" aria-label="On this page">
+        <a href="#what">What it is</a>
+        <a href="#flow">How a game works</a>
+        <a href="#voting">Voting and privacy</a>
+        <a href="#reconnect">Reconnecting and leaving</a>
+        <a href="#arch">Architecture</a>
+        <a href="#sets">Questions</a>
+        <a href="#design">Design system and accessibility</a>
+        <a href="#security">Security</a>
+        <a href="#testing">Tests, and what they don’t cover</a>
+        <a href="#deploy">Running it</a>
+        <a href="#decisions">Decisions and known limits</a>
+        <a href="#next">Next steps</a>
+      </nav>
 
-      <h2 id="what">1. What it is</h2>
+      <h2 id="what">What it is</h2>
       <p>
-        Team Quiz is a live, browser-based quiz for onboarding groups of new hires. Players join
-        from any device, are split into two random teams, and answer technical questions together.
-        After every round the correct answer and a short explanation are shown, so the game works
-        as a learning moment rather than a pure competition. A separate host panel drives the
-        session and chooses from several question sets spanning Java/DevOps, Git, Linux, AWS, AI and
-        security.
+        Players join from a phone or laptop with a 4-digit game code and are split into two
+        random teams. Each team talks a question through and gives one answer. Then everyone sees
+        the correct answer and a short explanation. Answering faster earns nothing: the
+        discussion is the point.
       </p>
-      <p>
-        The random-teams-plus-discussion format is deliberate: it gets graduates talking, reasoning
-        aloud and meeting each other, which is the real goal of an onboarding activity.
-      </p>
-
-      <h2 id="flow">2. How the game works</h2>
-      <p>
-        Each room holds one game as a small state machine with five phases:
-        <code>login → ready → question → reveal → gameover</code>. Many rooms run concurrently,
-        one per host, each with its own 4-digit join code.
-      </p>
+      <p>There are four live pages:</p>
       <ul>
-        <li>Players enter a name and land in a lobby.</li>
-        <li>The host draws two random teams and starts the match.</li>
-        <li>Each round shows one question with four options; each team casts <strong>one</strong> vote, which locks once submitted.</li>
-        <li>When both teams have voted, the answer and explanation are revealed and correct votes score a point.</li>
-        <li>The first team to reach the winning score (default 3) <strong>and</strong> be strictly ahead wins; a tie at the threshold keeps the game going.</li>
-      </ul>
-      <p>
-        Throughout, the host sees the correct answer (to read aloud); players never receive the
-        answer or explanation until the reveal — this is enforced server-side, not just hidden in
-        the UI.
-      </p>
-
-      <h2 id="arch">3. Architecture</h2>
-      <p>
-        It is a single Node.js process. Real-time state is pushed to every connected client over a
-        WebSocket (Socket.IO); the only persistence is a small JSON file recording which questions
-        each set has already asked. TLS is terminated by nginx in front of the app.
-      </p>
-      <pre>
- Players' phones / laptops          Host laptop
-        (index.html)                (host.html)
-             │                          │
-             │        WebSocket (Socket.IO) over HTTPS
-             └─────────────┬────────────┘
-                           ▼
-                    nginx (TLS, reverse proxy)
-                           ▼
-                 Node.js  ── Express (static + /config + /healthz)
-                          ── Socket.IO handlers
-                          ── GameEngine (in-memory state machine)
-                          ── store.js (atomic JSON file: used-question history)
-                           ▼
-                   AWS EC2 (Ubuntu, systemd service)</pre>
-      <p>
-        The application code is split into small modules with single responsibilities. The game
-        rules live in a transport-agnostic <code>GameEngine</code>, so the logic can be tested
-        without any network, and the socket layer is a thin adapter that calls engine methods and
-        broadcasts the resulting state.
-      </p>
-
-      <h2 id="sets">4. Question sets</h2>
-      <p>
-        Questions live as one JSON file per set in a <code>questions/</code> directory. The server
-        auto-discovers them at startup, so adding a new set is just dropping in a file — no code
-        change. Each set carries an id, display name, description, ordering and its list of
-        questions (each with four options, the correct index and an explanation).
-      </p>
-      <p>
-        The host chooses the active set from a dropdown in the lobby. Crucially, the
-        <strong>“already asked” history is tracked per set</strong>, so every set exhausts its own
-        pool independently and questions don't repeat until a set runs out. The shipped content is
-        18 sets — 664 questions — covering Java/DevOps, Git, Linux, AWS, Azure, Networking,
-        Security, Containers &amp; Kubernetes, CI/CD &amp; IaC, Databases, Observability, Python, AI foundations, general
-        tech trivia and a few harder rounds for fun.
-      </p>
-
-      <h2 id="frontend">5. Front-ends</h2>
-      <p>
-        Three plain HTML/CSS/JS pages share one dark, GitHub-inspired theme:
-      </p>
-      <ul>
-        <li><strong>Player</strong> (<code>index.html</code>) — login, lobby with the chosen set and rules, then the live question and voting, with sound effects on reveal (synthesized in the browser, mutable from the top bar).</li>
-        <li><strong>Host</strong> (<code>host.html</code>) — a password-gated control panel: set selector, draw/redraw teams, start/reveal/next, new match, reset history and team-name editing, plus a one-click "Big screen" link for the room.</li>
-        <li><strong>Big screen</strong> (<code>spectate.html</code>) — a read-only spectator view sized for a projector: scores, live question, vote status and reveals. Spectators join by room code, don't appear in the roster, can't vote, and receive the player view of the state — so the answer stays server-side until reveal, exactly as for players.</li>
-      </ul>
-      <p>
-        There is no front-end framework or build step; the pages talk to the server purely over
-        Socket.IO and a tiny <code>/config</code> endpoint.
-      </p>
-
-      <h2 id="security">6. Security &amp; hardening</h2>
-      <p>
-        The site is publicly reachable, so it is treated as internet-exposed rather than a trusted
-        internal tool. The hardening applied:
-      </p>
-      <ul>
-        <li><strong>Host authentication</strong> — the control panel requires a host password; the server rejects every host action from an unauthenticated socket, not just hiding the UI.</li>
-        <li><strong>Session tokens, not stored passwords</strong> — a successful admin/super-admin login issues a short-lived, revocable bearer token; the browser keeps only the token (never the password) and resumes sessions with it. A "Sign out" button revokes it server-side, and changing a password invalidates every other session for that account.</li>
-        <li><strong>Per-IP login throttling</strong> — repeated failed admin/super-admin logins from one source IP are blocked for a cooling-off period, independent of how many sockets the client opens. The real client IP is read from the reverse proxy's forwarding headers.</li>
-        <li><strong>Unlinkable player identifiers</strong> — the id broadcast for each player is a server-generated public id, separate from the client's reclaim secret, so seeing another player in the room state grants no ability to take over their session.</li>
-        <li><strong>Rate limiting</strong> — a per-socket limiter drops excess events and disconnects sockets that flood, protecting the process from abuse.</li>
-        <li><strong>Input validation</strong> — player ids, names (sanitised of control characters and length-capped) and answers are validated server-side; the Socket.IO frame size is capped and the number of in-memory players is bounded.</li>
-        <li><strong>Security headers</strong> via Helmet — Content-Security-Policy, HSTS, X-Frame-Options, nosniff, and no <code>X-Powered-By</code>.</li>
-        <li><strong>Health check</strong> — <code>GET /healthz</code> returns a small JSON status for monitoring or load-balancer probes.</li>
-        <li><strong>Graceful shutdown</strong> — on SIGTERM/SIGINT the server drains connections and exits cleanly, so restarts are tidy.</li>
-        <li><strong>Structured logging</strong> — pino emits JSON logs suitable for parsing and aggregation.</li>
+        <li><strong>Player:</strong> join, talk, answer.</li>
+        <li><strong>Host panel:</strong> choose questions, draw teams and run the match. It needs an account.</li>
+        <li><strong>Big screen:</strong> a view for a projector or a shared screen. It shows the game but can’t change it.</li>
+        <li><strong>Admin:</strong> where the super-admin creates and removes host accounts.</li>
       </ul>
 
-      <h2 id="testing">7. Testing</h2>
+      <h2 id="flow">How a game works</h2>
       <p>
-        Tests use Node's built-in runner (<code>node --test</code>) with no external framework, on
-        two levels:
+        Each host has one room, and many rooms can run at once. A room moves through five phases:
+        <code>login</code>, <code>ready</code>, <code>question</code>, <code>reveal</code> and
+        <code>gameover</code>.
+      </p>
+      <ol class="steps">
+        <li>Players join the lobby, and the host draws two random teams. Anyone who joins later gets a team at the next draw.</li>
+        <li>Both teams see the same question, with four possible answers.</li>
+        <li>The answer appears when both teams have locked in, when time runs out, or when the host reveals it. The timer is 60 seconds by default; the host can set up to 600 seconds or turn it off.</li>
+        <li>Each correct answer scores a point. The first team to reach the target <strong>and</strong> be ahead wins, so level scores play on. The target is 3 by default, and the host can set 1 to 20 before the match.</li>
+        <li>The match ends with a recap of every question. If the host ends it early, the leading team wins, and level scores are a tie.</li>
+      </ol>
+
+      <h2 id="voting">Voting and privacy</h2>
+      <ul>
+        <li><strong>Select, then lock.</strong> Selecting an answer sends nothing. “Lock in” sends it for the whole team, and it can’t be changed. Any team member can lock, and the first lock counts.</li>
+        <li><strong>A locked answer stays in the team.</strong> Before the reveal, the other team and the big screen only see that the team has locked in. The server sends each team its own version of the game, so the answer isn’t hidden in the page either.</li>
+        <li><strong>The correct answer stays on the server.</strong> Players and the big screen receive it only at the reveal. The host panel receives it earlier, but hides it behind “Show answer” so that its window can be shared.</li>
+        <li><strong>Late votes don’t slip.</strong> Each vote names its question, so one delayed by the network can’t count for the next question.</li>
+      </ul>
+
+      <h2 id="reconnect">Reconnecting and leaving</h2>
+      <ul>
+        <li><strong>Lost connection:</strong> the page reconnects by itself, and the player keeps their name, team and place.</li>
+        <li><strong>Reload:</strong> the same tab gets its place back. If the room has a password, the player types it again first.</li>
+        <li><strong>Two tabs:</strong> a duplicated tab takes over the place, and the older tab says so and steps aside.</li>
+        <li><strong>Leave game:</strong> asks first, then gives the place up. An answer the team has already locked still counts.</li>
+        <li><strong>Closed tab:</strong> the place can’t be recovered in a new tab. The player joins again and gets a team at the next draw.</li>
+      </ul>
+
+      <h2 id="arch">Architecture</h2>
+      <p>
+        One Node.js process runs every game. Browsers keep a connection open to it, and after each
+        change the server sends every page in the room the current state of the game.
+      </p>
+      <figure class="diagram" aria-labelledby="diagramCaption">
+        <ul class="row" role="list">
+          <li>Player</li>
+          <li>Host panel</li>
+          <li>Big screen</li>
+          <li>Admin</li>
+        </ul>
+        <p class="link"><svg viewBox="0 0 16 48" aria-hidden="true"><path d="M8 2v44M2 9l6-7 6 7M2 39l6 7 6-7" /></svg><span>Live updates in both directions, over HTTPS</span></p>
+        <p class="box"><strong>nginx</strong><br />Handles HTTPS and passes everything on</p>
+        <p class="link"><svg viewBox="0 0 16 48" aria-hidden="true"><path d="M8 2v44M2 9l6-7 6 7M2 39l6 7 6-7" /></svg><span>The same live connection</span></p>
+        <p class="box"><strong>Node.js server</strong><br />Runs every game and keeps it in memory</p>
+        <p class="link"><svg viewBox="0 0 16 48" aria-hidden="true"><path d="M8 2v44M2 9l6-7 6 7M2 39l6 7 6-7" /></svg><span>Host accounts and questions already asked, saved in one of these</span></p>
+        <ul class="row" role="list">
+          <li><strong>JSON files</strong><br />The default</li>
+          <li class="optional"><strong>Redis</strong><br />Optional</li>
+        </ul>
+        <figcaption id="diagramCaption">How the parts connect. Games themselves are never saved.</figcaption>
+      </figure>
+      <p>The game rules know nothing about the network, so they can be tested without a server. The main parts of the code:</p>
+      <ul>
+        <li><code>src/game.js</code>: the rules for teams, votes, scores, timer and choice of question.</li>
+        <li><code>src/rooms.js</code>: one game per room, and its 4-digit code.</li>
+        <li><code>src/socketHandlers.js</code>: turns messages from the pages into game actions, and sends the new state back.</li>
+        <li><code>src/admins.js</code>: host accounts, in a file or in Redis.</li>
+        <li><code>store.js</code>: questions already asked, in a file or in Redis.</li>
+        <li><code>public/</code>: the pages, with no framework and no build step.</li>
+        <li><code>questions/</code>: one JSON file per question set.</li>
+      </ul>
+
+      <h2 id="sets">Questions</h2>
+      <p>
+        There are 18 sets with 664 questions: 258 medium, 238 hard and 168 pro. Topics include Java
+        and DevOps, Git, Linux, cloud, networking, security, databases, Python and AI. Each question
+        has four answers and an explanation.
       </p>
       <ul>
-        <li><strong>Unit</strong> — the <code>GameEngine</code> in isolation with an in-memory store: scoring, the win-and-ahead rule (including ties that continue), no-repeat then reset, per-team vote locking, set-switching guards and answer hiding.</li>
-        <li><strong>Integration</strong> — the real server over live socket connections, exercising the full flow plus host authentication, input sanitisation and the health endpoint.</li>
+        <li><strong>Adding a set</strong> means adding a file and restarting the server. The code doesn’t change.</li>
+        <li><strong>Choosing:</strong> the host picks the set and the difficulty at any time. During a match, the change applies from the next question.</li>
+        <li><strong>Repeats:</strong> the server remembers which questions of each set it has asked, even after a restart. When the chosen difficulties run out, only those start again. A match never repeats a question while others are left.</li>
+        <li><strong>Automatic checks</strong> look for missing fields, duplicate questions, and patterns that give the answer away, such as the longest answer usually being the correct one.</li>
+      </ul>
+
+      <h2 id="design">Design system and accessibility</h2>
+      <p>
+        The look comes from 1970s maths schoolbooks: two teams are two sets, and the answer appears
+        where the circles overlap. It is flat, with ink outlines and large Andika lettering, a
+        typeface made for people learning to read. The rules are in <code>DESIGN.md</code>.
+      </p>
+      <ul>
+        <li>Blue with dots is always Team A, and orange with stripes is always Team B. Neither colour is used for anything else.</li>
+        <li>Colour never carries meaning alone. Every state also has a shape and words.</li>
+        <li>The pages can be used with a keyboard, with a visible focus outline.</li>
+        <li>Live changes, such as a new question or a lost connection, are announced to screen readers.</li>
+        <li>Animations are switched off for people who ask their device for less motion.</li>
+        <li>Sounds can be muted, and never carry information that isn’t also on the screen.</li>
+      </ul>
+      <p>WCAG 2.2 AA is the design target. The site hasn’t been audited against it.</p>
+
+      <h2 id="security">Security</h2>
+      <p>The site is on the public internet, so the server checks everything itself and trusts nothing a page sends.</p>
+      <ul>
+        <li><strong>Host accounts:</strong> passwords are stored only as salted hashes. A host controls only their own room.</li>
+        <li><strong>Sessions:</strong> the browser keeps a temporary token, never the password. Signing out cancels it. Changing a password signs out the account’s other sessions at once.</li>
+        <li><strong>Guessing:</strong> repeated wrong passwords and game codes are blocked for a while.</li>
+        <li><strong>Player identity:</strong> the ID that others see can’t be used to take over someone’s place.</li>
+        <li><strong>Input:</strong> names and answers are checked, messages have a size limit, and connections that flood the server are closed.</li>
+        <li><strong>Browser rules:</strong> security headers allow scripts only from the site itself, and other sites can’t embed its pages.</li>
+        <li><strong>Room password:</strong> optional, for all players and big screens.</li>
+      </ul>
+
+      <h2 id="testing">Tests, and what they don’t cover</h2>
+      <p>The tests use Node’s built-in test runner:</p>
+      <ul>
+        <li><strong>Rules:</strong> scoring, ties, locking, the timer, repeats and hidden answers, without a network.</li>
+        <li><strong>Real server:</strong> full games over live connections, sign-in, vote privacy, reconnecting and blocked guessing.</li>
+        <li><strong>Redis:</strong> saved data, vote privacy and password changes with a real Redis. These run only when one is provided.</li>
+        <li><strong>Chrome:</strong> the top bar must stay in the same place on every page. This runs only where Chrome is installed.</li>
       </ul>
       <p>
-        Together this is a fast, meaningful safety net — the refactor into modules was validated
-        entirely by these tests staying green.
+        On every push and pull request, GitHub Actions checks code style, runs the tests, checks
+        every question set, then builds the Docker image and starts it. It has no Redis, so the
+        Redis tests are skipped there.
       </p>
+      <p><strong>Not covered by automated tests:</strong></p>
+      <ul>
+        <li>screen readers, real phones and projectors</li>
+        <li>browsers other than Chrome</li>
+        <li>most of the visual layout, and sound</li>
+        <li>many players or games at once</li>
+        <li>the server setup scripts and the Helm chart</li>
+      </ul>
 
-      <h2 id="ci">8. Code quality &amp; CI</h2>
+      <h2 id="deploy">Running it</h2>
       <p>
-        ESLint and Prettier enforce a consistent style, and a GitHub Actions workflow runs lint,
-        format check and the full test suite on every push and pull request. The project is no
-        longer a one-person black box: another engineer can clone it, run <code>npm ci</code>, and
-        get immediate feedback.
-      </p>
-
-      <h2 id="deploy">9. Deployment &amp; operations</h2>
-      <p>
-        Infrastructure is described in Terraform: an EC2 instance with a static IP and security
-        group, provisioned with nginx as a TLS-terminating reverse proxy and a Let's Encrypt
-        certificate. DNS points a subdomain at the instance. The app runs as a systemd service, with
-        configuration (win score, passwords, data-file path) supplied through an environment file.
+        The site runs on one AWS EC2 instance. nginx handles HTTPS, and systemd starts the app and
+        restarts it if it fails. Terraform code in the repository describes this setup. Host
+        accounts and question history are kept outside the app’s folder, so an update doesn’t
+        remove them.
       </p>
       <p>
-        Day-to-day content and code updates are pushed to the instance directly and the service
-        restarted; the persistent question-history file lives outside the app directory so it
-        survives redeploys. A Dockerfile and a Kubernetes/Helm chart are also included, giving a
-        clear path to run the same image on the EKS platform later if desired.
+        The repository also has a Docker image and a Helm chart for Kubernetes. The chart has only
+        been validated locally, on a k3d cluster.
       </p>
 
-      <h2 id="structure">10. Project structure</h2>
-      <pre>
-server.js            entry point: express app, helmet, Socket.IO, listen, shutdown
-store.js             per-set "already asked" history (atomic JSON writes)
-src/
-  config.js          environment + paths
-  logger.js          pino logger
-  questions.js       loads question sets from a directory
-  game.js            GameEngine — the game state machine (no transport concerns)
-  socketHandlers.js  wires Socket.IO events to the engine
-  validation.js      name / answer input helpers
-  teamNames.js       team-name pool
-  util.js            shuffle
-questions/           one JSON file per question set
-public/              player + host front-ends, styles, these docs
-test/                unit + integration tests
-infra/               Terraform (EC2 + nginx + HTTPS)
-deploy/helm/         Kubernetes chart for the EKS path</pre>
-
-      <h2 id="decisions">11. Design decisions &amp; trade-offs</h2>
+      <h2 id="decisions">Decisions and known limits</h2>
       <dl>
-        <dt>File-based persistence, not a database</dt>
-        <dd>The only durable state is a short list of used question ids per set. A database would be over-engineering; the store is a small module with a clean interface, so it can be swapped for SQLite or Redis later without touching game logic.</dd>
-        <dt>Single process, in-memory game state</dt>
-        <dd>A live session is one room with a handful of teams. Keeping state in memory keeps the code simple and fast; the deliberate cost is that a restart ends an in-progress match (the question history survives).</dd>
-        <dt>Transport-agnostic engine</dt>
-        <dd>Putting all rules in a plain class — separate from sockets — is what makes the logic unit-testable and the socket layer trivially thin.</dd>
-        <dt>Pragmatic Content-Security-Policy</dt>
-        <dd>The pages use inline scripts and styles, so the CSP allows those while locking everything else to same-origin. Tightening it further would mean externalising those scripts — a worthwhile but non-urgent follow-up.</dd>
+        <dt>Games live in memory</dt>
+        <dd>This keeps the code simple, and nothing about a game needs to be kept afterwards. The cost: a restart ends every game in progress and signs every host out. Accounts and question history survive.</dd>
+        <dt>Only one copy of the server can run</dt>
+        <dd>A player who reached a different copy from their host wouldn’t find the game. Redis doesn’t change this: it holds accounts and question history, not games. <code>docs/scaling.md</code> explains what is missing.</dd>
+        <dt>Files instead of a database</dt>
+        <dd>Only two small lists need saving. Redis is there for when they shouldn’t depend on one server’s disk.</dd>
+        <dt>No framework or build step</dt>
+        <dd>The files in the repository are the files the browser runs. The cost: each page updates its own content by hand.</dd>
+        <dt>Always two teams</dt>
+        <dd>The rules, the design and the big screen all assume exactly two.</dd>
       </dl>
 
-      <h2 id="next">12. Possible next steps</h2>
+      <h2 id="next">Next steps</h2>
       <ul>
-        <li>Done in v1.11.0: library expansion — new Observability &amp; Monitoring and Python &amp; Scripting sets (30 each), Security grown to 90 with a T-Level-friendly tier, and the thinner Linux, Git and AWS sets brought up to 40 questions each. 18 sets, 664 questions, all validated for position and length bias.</li>
-        <li>Done in v1.10.0: sound on reveal (synthesized with WebAudio, no audio assets, mute toggle) and a read-only big-screen spectator view (<code>spectate.html</code>) for projectors, opened in one click from the host panel. Question loading is now immune to stray dotfiles (e.g. macOS <code>._*.json</code> AppleDouble artefacts).</li>
-        <li>Done in v1.9.0: security hardening from the defensive review. Admin/super-admin sessions moved from client-stored passwords to server-issued, revocable bearer tokens (with a Sign out button); repeated failed logins are throttled per source IP; and player identifiers broadcast to the room became unlinkable public ids, closing a session-takeover vector.</li>
-        <li>Done in v1.8.0: container packaging &amp; deploy hardening. The <code>Dockerfile</code> now creates <code>/data</code> owned by the non-root <code>node</code> user and sets <code>ADMINS_FILE</code>, so a mounted volume persists both state and admin accounts; a hardened <code>docker-compose.yml</code> (read-only rootfs, dropped capabilities, optional Caddy HTTPS proxy) is included. The EC2/Terraform infra was aligned to the current admin model (<code>SUPER_ADMIN_USER</code>/<code>SUPER_ADMIN_PASSWORD</code> + <code>ADMINS_FILE</code>, dropping the unused <code>HOST_PASSWORD</code>), the redeploy trigger now hashes the whole app, and CI builds and smoke-tests the image. Includes an independent defensive security review (no critical findings). Library now 16 sets, 534 questions.</li>
-        <li>Done in v1.7.0: account model. A super-admin (<code>/admin.html</code>, env-based) creates persistent admin accounts (scrypt-hashed in <code>ADMINS_FILE</code>); each admin signs in at <code>/host.html</code> and hosts one room at a time, controlling only their own. Removing an admin closes their game. The old shared host password is gone.</li>
-        <li>Done in v1.6.0: multiple concurrent games. Each host opens a room with a 4-digit code; players join by code; games are fully isolated and swept when idle. RoomManager wraps one GameEngine per room; the single-game API became per-room without touching the engine.</li>
-        <li>Done in v1.5.0: five new topic seed sets — Azure, Networking, Security (60), Containers &amp; K8s, CI/CD &amp; IaC, Databases — all normalised for even answer positions and length. 16 sets, every one through the validator.</li>
-        <li>Done in v1.4.0: difficulty taxonomy renamed to medium/hard/pro; set validator wired into CI (schema, answer-position and length-bias, duplicates); new Security set (60, growing to 300). Topic roadmap: Linux, AWS, Azure, AI &amp; LLM, Networking, Cisco, Security, Containers &amp; K8s, CI/CD &amp; IaC, Databases.</li>
-        <li>Done in v1.3.0: host password changeable from the panel (scrypt hash in data/, env bootstrap); pages renamed guide.html / tech.html with 301 redirects from the old names.</li>
-        <li>Done in v1.2.0: inline scripts externalised, CSP tightened to script-src 'self'; difficulty tiers (medium/hard/pro) with host-side filtering across all 324 questions.</li>
-        <li>Run multi-replica by moving game state behind a Redis adapter with sticky sessions (only needed for far larger or concurrent sessions).</li>
-        <li>Deploy on the EKS platform using the included Helm chart.</li>
-        <li>Keep growing the question library and add difficulty tiers as the programme runs.</li>
-        <li>Done in v1.1.0: per-question timer, host end-match with tie handling, mid-game set switching, and a full end-of-match recap with explanations.</li>
+        <li>Test with screen readers, real phones, and browsers other than Chrome.</li>
+        <li>Run the Redis tests in GitHub Actions too.</li>
+        <li>Allow more than one copy of the server, if it is ever needed.</li>
+        <li>Keep adding questions.</li>
       </ul>
+      <p>Past changes are listed in <code>CHANGELOG.md</code> in the repository.</p>
 
       <div class="footnav">
         <a href="/index.html">← Back to Play</a>
@@ -380,6 +228,6 @@ deploy/helm/         Kubernetes chart for the EKS path</pre>
       </div>
 
       <p class="foot">Team Quiz · technical overview</p>
-    </div>
+    </main>
   </body>
 </html>

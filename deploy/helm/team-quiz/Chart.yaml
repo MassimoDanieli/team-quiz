@@ -1,6 +1,6 @@
 apiVersion: v2
 name: team-quiz
-description: Real-time two-team quiz (Java/DevOps) for early-talent onboarding
+description: Real-time two-team quiz (Java, DevOps and more) for early-talent onboarding
 type: application
 version: 0.2.0
 appVersion: "1.12.0"

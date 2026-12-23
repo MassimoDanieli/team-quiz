@@ -2,6 +2,8 @@
 
 // Regression tests for the Dec 2026 security review:
 //  - super-admin removing / resetting an admin must end that admin's sessions
+//  - an admin changing their own password must end their other sessions at once,
+//    with Redis on as well (needs REDIS_TEST_URL, see redis-vote.test.js)
 //  - wrong room codes / shared passwords are throttled per IP (no enumeration)
 
 const { test, describe, before, after } = require('node:test');
@@ -145,6 +147,102 @@ describe('admin session revocation', () => {
     assert.strictEqual(await resume(server.url, admin.token), 'adminAuthError');
   });
 });
+
+// The same checks against the file backend and against Redis, in database 14 so
+// they can run next to the other Redis tests.
+const REDIS_BASE = process.env.REDIS_TEST_URL || '';
+for (const backend of ['files', 'Redis']) {
+  const skip = backend === 'Redis' && !REDIS_BASE && 'set REDIS_TEST_URL to run with Redis';
+
+  describe(`changing your own password (${backend})`, { skip }, () => {
+    let server, raw;
+
+    const clearKeys = async () => {
+      const keys = await raw.keys('quiz:*');
+      if (keys.length) await raw.del(...keys);
+    };
+
+    before(async () => {
+      const env = {};
+      if (backend === 'Redis') {
+        const url = new URL(REDIS_BASE);
+        url.pathname = '/14';
+        env.REDIS_URL = url.href;
+        const Redis = require('ioredis');
+        raw = new Redis(url.href);
+        await clearKeys();
+      }
+      server = await startServer(env);
+      if (raw) assert.strictEqual(await raw.hlen('quiz:admins'), 1, 'accounts are in Redis');
+    });
+
+    after(async () => {
+      sockets.forEach((s) => s.close());
+      if (server) server.stop();
+      if (raw) {
+        await clearKeys();
+        raw.disconnect();
+      }
+    });
+
+    test('signs out every other open session, and only those', async () => {
+      const mine = await adminLogin(server.url);
+      const other = await adminLogin(server.url);
+      const spaced = connect(server.url); // sign-in ignores spaces around the name
+      spaced.emit('admin:login', { username: ' host ', password: 'hostpass1' });
+      const { payload: spacedAuth } = await once(spaced, 'adminAuthOk', 'adminAuthError');
+      assert.strictEqual(spacedAuth.code, mine.code, 'same account, same room');
+
+      let mineKicked = false;
+      mine.sock.on('adminAuthError', () => (mineKicked = true));
+      const kicked = [other.sock, spaced].map((s) => once(s, 'adminAuthError'));
+      const changed = once(mine.sock, 'passwordChanged', 'hostError');
+      mine.sock.emit('admin:changePassword', { current: 'hostpass1', next: 'newpass12' });
+      const { ev, payload } = await changed;
+      assert.strictEqual(ev, 'passwordChanged');
+      await Promise.all(kicked);
+
+      // The others can neither control the game nor follow it any more.
+      let followed = 0;
+      for (const s of [other.sock, spaced]) {
+        s.on('state', () => followed++);
+        s.emit('host:setTimer', { seconds: 33 });
+      }
+      await new Promise((r) => setTimeout(r, 200));
+      const state = once(mine.sock, 'state');
+      mine.sock.emit('host:setWinScore', { score: 5 });
+      const { payload: now } = await state;
+      assert.strictEqual(now.winScore, 5, 'the tab that changed it still controls the game');
+      assert.notStrictEqual(now.timerSeconds, 33, 'a signed-out tab changed the game');
+      await new Promise((r) => setTimeout(r, 200));
+      assert.strictEqual(followed, 0, 'a signed-out tab still got the game');
+      assert.strictEqual(mineKicked, false);
+
+      for (const old of [mine.token, other.token, spacedAuth.token]) {
+        assert.strictEqual(await resume(server.url, old), 'adminAuthError');
+      }
+      assert.strictEqual(await resume(server.url, payload.token), 'adminAuthOk');
+    });
+
+    test('a wrong current password signs nobody out', async () => {
+      const login = async () => {
+        const s = connect(server.url);
+        s.emit('admin:login', { username: 'host', password: 'newpass12' });
+        const { payload } = await once(s, 'adminAuthOk');
+        return { sock: s, token: payload.token };
+      };
+      const mine = await login();
+      const other = await login();
+      const refused = once(mine.sock, 'passwordChanged', 'hostError');
+      mine.sock.emit('admin:changePassword', { current: 'wrong', next: 'another12' });
+      assert.strictEqual((await refused).ev, 'hostError');
+      const state = once(other.sock, 'state', 'adminAuthError');
+      other.sock.emit('host:setTimer', { seconds: 44 });
+      assert.strictEqual((await state).payload.timerSeconds, 44);
+      assert.strictEqual(await resume(server.url, other.token), 'adminAuthOk');
+    });
+  });
+}
 
 describe('join throttling', () => {
   let server;

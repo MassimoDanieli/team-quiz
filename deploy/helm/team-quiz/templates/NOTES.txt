@@ -24,10 +24,11 @@ Team Quiz {{ .Chart.AppVersion }} deployed as {{ include "team-quiz.fullname" . 
 
      kubectl -n {{ .Release.Namespace }} get pods -l app.kubernetes.io/name={{ include "team-quiz.name" . }}
      kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "team-quiz.fullname" . }} 8080:{{ .Values.service.port }}
-     curl -s localhost:8080/healthz | jq
+     curl -s localhost:8080/healthz
+     kubectl -n {{ .Release.Namespace }} logs deploy/{{ include "team-quiz.fullname" . }} | grep "Quiz server listening"
 
-   You want to see: sets (18), admins (>0 before a session!), and
-   redis: {{ if .Values.redis.url }}true{{ else }}false{{ end }}.
+   /healthz only says "ok". The log line has the details: sets (18), admins, and
+   redis: {{ if .Values.redis.url }}enabled{{ else }}disabled{{ end }}.
 
 {{- if .Values.ingress.enabled }}
 
@@ -38,9 +39,9 @@ Team Quiz {{ .Chart.AppVersion }} deployed as {{ include "team-quiz.fullname" . 
 
 3. Before any real session, confirm you have at least one admin account:
 
-     curl -s https://{{ .Values.ingress.host }}/healthz | jq .admins
+     https://{{ .Values.ingress.host }}/admin.html   (sign in as the super-admin)
 
-   Zero means nobody can host. Create one from /admin.html as the super-admin.
+   An empty list means nobody can host. Create an account there.
 
 {{- if gt (int .Values.replicaCount) 1 }}
 

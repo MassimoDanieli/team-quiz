@@ -39,6 +39,15 @@ function freshModules(prefix) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+async function until(fn, what) {
+  const end = Date.now() + 5000;
+  while (Date.now() < end) {
+    if (fn()) return;
+    await sleep(10);
+  }
+  assert.fail('timed out: ' + what);
+}
+
 test('redis backend: shared state across replicas', { skip }, async (t) => {
   const Redis = require('ioredis');
   const raw = new Redis(URL);
@@ -109,5 +118,53 @@ test('redis backend: shared state across replicas', { skip }, async (t) => {
     A.store.resetUsed('git-workflow');
     await sleep(250);
     assert.deepEqual(B.store.getUsed('git-workflow'), []);
+  });
+
+  await t.test('resetUsed with ids clears only those, on both', async () => {
+    ['m1', 'm2', 'p1'].forEach((id) => A.store.markUsed('partial', id));
+    await until(() => B.store.getUsed('partial').length === 3, 'B sees all three');
+    B.store.resetUsed('partial', ['m1', 'm2']);
+    assert.deepEqual(B.store.getUsed('partial'), ['p1'], 'at once on B');
+    await until(() => A.store.getUsed('partial').join() === 'p1', 'A follows');
+    assert.deepEqual(await raw.smembers('quiz:used:partial'), ['p1']);
+  });
+
+  await t.test('two servers sharing a set: no repeats in either match', async () => {
+    // Loaded with A and B's modules, so each engine has its own server's store.
+    const { GameEngine } = require('../src/game');
+    const questions = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'p1', 'p2'].map((id) => ({
+      id,
+      topic: 'T',
+      text: id,
+      options: ['a', 'b', 'c', 'd'],
+      correct: 0,
+      difficulty: id[0] === 'm' ? 'medium' : 'pro'
+    }));
+    const start = ({ store }) => {
+      const sets = { shared: { id: 'shared', name: 'Shared', description: '', questions } };
+      const e = new GameEngine({ sets, order: ['shared'], store, timerSeconds: 0 });
+      e.setDifficulty(['medium']);
+      e.join('a', 'Alice');
+      e.join('b', 'Bob');
+      e.drawTeams();
+      e.start();
+      return e;
+    };
+    A.store.markUsed('shared', 'p1');
+    await until(() => B.store.getUsed('shared').includes('p1'), 'B sees the pro question');
+    const [one, two] = [start(A), start(B)];
+    const seen = [[one.game.current.id], [two.game.current.id]];
+    // Twelve draws from six questions: the shared history runs out on the way.
+    for (let i = 1; i < 6; i++) {
+      one.next();
+      two.next();
+      seen[0].push(one.game.current.id);
+      seen[1].push(two.game.current.id);
+      await sleep(5); // let the servers interleave
+    }
+    assert.equal(new Set(seen[0]).size, 6, 'match on A: ' + seen[0]);
+    assert.equal(new Set(seen[1]).size, 6, 'match on B: ' + seen[1]);
+    const members = await raw.smembers('quiz:used:shared');
+    assert.ok(members.includes('p1'), 'the pro history survives the medium one running out');
   });
 });

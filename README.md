@@ -1,6 +1,6 @@
 # Team Quiz
 
-Real-time two-team quiz game for early-talent sessions (16 topic sets, 500+ questions).
+Real-time two-team quiz game for early-talent sessions (18 topic sets, 664 questions).
 Multiple hosts can run **concurrent games**: each host opens a room with a 4-digit code,
 players join by code, and every game is isolated. Players are drawn into two teams, then
 each team votes one answer per question. First to **3 points and ahead** wins; both teams
@@ -52,7 +52,7 @@ Environment variables:
 - **Security headers** via Helmet (CSP, HSTS, X-Frame-Options, nosniff, no `X-Powered-By`).
 - **Per-socket rate limiting**: excess events are dropped and flooding sockets disconnected.
 - **Input validation**: player ids, names (sanitised, length-capped) and answers are checked server-side; Socket.IO frame size is capped.
-- **`GET /healthz`** returns a small JSON status for monitoring / load-balancer probes.
+- **`GET /healthz`** returns `{"status":"ok"}` for monitoring / load-balancer probes, and nothing else.
 - **Graceful shutdown** on SIGTERM/SIGINT (drains connections, then exits).
 - **Structured logging** with pino (JSON; pipe through `pino-pretty` locally if you like).
 
@@ -69,6 +69,7 @@ npm test
 Node's built-in runner (`node --test`) covers four files:
 
 - **`test/engine.test.js`** — the `GameEngine` in isolation with an in-memory store: scoring, the win/tie rule, no-repeat + reset, vote locking, timer, difficulty tiers, and answer hiding. Fast, no sockets.
+- **`test/top-bar.test.js`** — measures the top bar on every page in a real Chrome: nothing in it may move between pages, on signing in, or in a game. Skipped where Chrome isn't installed.
 - **`test/rooms.test.js`** — the `RoomManager`: unique codes, per-room isolation, capacity, idle sweep, and per-admin lookup.
 - **`test/admins.test.js`** — the admin store: validation, scrypt hashing (no plaintext on disk), verify/reset/change/remove, and super-admin verification.
 - **`test/game.test.js`** — the real server over live sockets: game logic end-to-end, admin + super-admin authentication, room isolation, input sanitisation and `/healthz`.
@@ -99,7 +100,7 @@ src/
   teamNames.js       funny team-name pool
   util.js            shuffle
 questions/           one JSON file per question set
-public/              player (index.html) and host (host.html) front-ends + style.css
+public/              player, host, big screen, admin and guide pages, with their styles
 test/                unit + integration tests
 infra/               Terraform (EC2 + nginx + HTTPS)
 ```
@@ -145,13 +146,15 @@ running. Admins cannot create other admins — only the super-admin can.
 ### No repeats
 
 Every question has a stable id. Each new question is drawn at random from the ones not
-yet used, and is recorded immediately. When all 60 have been used the history clears and
-the pool starts over. The host panel shows **M / 60 used overall**.
+yet used in the chosen set and difficulty, and is recorded immediately. When those run
+out, only their history clears; other difficulties keep theirs. Even then, a match does
+not repeat a question it has already asked while others are left, and the same question
+never comes up twice in a row. The host panel shows how many of the set are used.
 
 - **New match** — resets scores and teams (players stay), but **keeps** the question
   history, so the next match continues with fresh questions.
 - **Reset question history** — clears the used list so questions can appear again
-  (e.g. to start a brand-new run of the 60).
+  (e.g. to start a brand-new run). A match in progress still avoids its own questions.
 
 ---
 
@@ -299,19 +302,12 @@ match history, leaderboards, or run multiple rooms) you can swap `store.js` for 
 implementation without changing `server.js`. SQLite (single file, no server) is the
 natural next step; Postgres only if you go multi-instance.
 
-## Changelog (recent)
+## Changelog
 
-- **v1.13.2** — security fixes from a code review. **Login throttling behind the ALB:** the client IP was read from `X-Real-IP` first, which the ALB passes through from the client, so a new spoofed value per attempt escaped the 8-failure block on admin and super-admin logins. The IP is now the last `X-Forwarded-For` entry, the one appended by our own proxy (`TRUST_PROXY_HOPS`, default 1; 2 with a CDN in front); Caddy and nginx deployments behave as before. **Room password:** `player:join` and `spectator:join` compare it in constant time and throttle wrong guesses per IP (30 in 5 minutes, on a separate counter so a class behind one NAT cannot lock the host out). **Dependencies:** `engine.io` 6.6.13 and `ws` 8.23.1 (GHSA-v775-f652-7rv6, GHSA-37g9-w4hg-h9qr: denial of service of the Socket.IO server), `cross-spawn` (dev). Tests for all of it (`test/util.test.js`, two new suites in `test/game.test.js`).
-- **v1.13.1** — dependency patch bumps closing three advisories, all transitive and none requiring a code change: `socket.io-parser` 4.2.6→4.2.7 (GHSA-2m8v-j782-fhvr, zero-attachment memory exhaustion — the one that mattered, since the app is a public Socket.IO endpoint), `body-parser` 1.20.5→1.20.6, and `brace-expansion` 1.1.17→1.1.18 (dev-only, via ESLint). Lockfile only; `npm audit` now reports clean.
-- **v1.13.0** — the host can set the target score per room: "Questions to win (1-20)" in the host controls, next to the timer. `WIN_SCORE` still supplies the default (now clamped into range at construction), but each room can override it. The target is locked once the match is under way — lowering it mid-match would hand out a retroactive win, and raising it with a team one point from the line is equally unfair — and unlocks again on "New match".
-- **v1.12.0** — optional Redis backend for the state that must be shared between replicas (admin accounts, question history), behind the same synchronous interface; the file backend remains the default and single-node behaviour is unchanged. Includes the Socket.IO Redis adapter, an optional `redis` Compose profile, automatic seeding from `admins.json`, and [docs/scaling.md](docs/scaling.md) explaining why sticky sessions were _not_ the answer.
-- **v1.11.0** — library expansion: two new sets (Observability & Monitoring; Python & Scripting, 30 questions each), Security grown 60→90 with a T-Level-friendly tier, and linux-cli/git-workflow/aws-fundamentals fattened to 40 each. 18 sets, 664 questions, all through the validator (position and length-bias checks included).
-- **v1.10.0**: sound on reveal (synthesized via WebAudio — no audio assets; mute toggle in the top bar) and a read-only big-screen spectator view at `/spectate.html` (open it from the host panel's "Big screen" button, or share `/spectate.html?room=CODE`). Spectators see the player view of the state — never the answer before reveal — and don't appear in the roster. `loadSets` now also skips dotfiles, so stray macOS `._*.json` AppleDouble files can no longer crash startup.
-- **v1.9.0** — security hardening (from the security review): admin/super-admin sessions now use short-lived, server-issued bearer tokens instead of keeping the password in `sessionStorage` (`admin:resume`/`super:resume`, revocable via the new "Sign out" button); repeated failed logins from the same IP are throttled (`src/loginThrottle.js`); and player identifiers broadcast to the room are now unlinkable `publicId`s — knowing one no longer lets another client take over that player's session (`src/game.js`).
-- **Earlier versions** (v1.1.0–v1.8.0, including the move to concurrent rooms: `RoomManager` keys one `GameEngine` per room, so many hosts run isolated games at once): see the full version history in the [technical overview](public/tech.html).
+See [CHANGELOG.md](CHANGELOG.md).
 
 ## Possible next steps
 
-- Run multi-replica (Redis-backed shared state is done — see [docs/scaling.md](docs/scaling.md)). What is left is the Helm chart with room-affinity routing (`upstream-hash-by: $arg_room`) and a PDB. Note: this is about running where the rest of the platform runs, **not** about load — ten concurrent games is a hundred sockets, which one small instance handles without noticing.
+- Run more than one copy. This does not work today: the pages would have to send the room code when they connect, and codes would have to be chosen so that they lead back to the right copy ([docs/scaling.md](docs/scaling.md)). Note: this is about running where the rest of the platform runs, **not** about load — ten concurrent games is a hundred sockets, which one small instance handles without noticing.
 - Deploy on the EKS platform using the included Helm chart (`deploy/helm/`).
 - Keep growing the question library as the programme runs.

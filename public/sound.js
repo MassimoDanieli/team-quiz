@@ -66,6 +66,11 @@ const quizSound = (() => {
         tone(740, 0, 0.25);
       }
     },
+    // Time is nearly up and your team hasn't locked in: one soft, low note.
+    soon() {
+      if (!enabled) return;
+      tone(440, 0, 0.6, 0.09);
+    },
     // Game over fanfare (winner announced).
     fanfare() {
       if (!enabled) return;

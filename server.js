@@ -68,7 +68,15 @@ app.use(
 app.get('/instructions.html', (req, res) => res.redirect(301, '/guide.html'));
 app.get('/overview.html', (req, res) => res.redirect(301, '/tech.html'));
 
-app.use(express.static(config.PUBLIC_DIR));
+// Fonts are kept by the browser, so text does not redraw on every page. To change
+// a font, give the file a new name.
+app.use(
+  express.static(config.PUBLIC_DIR, {
+    setHeaders: (res, file) => {
+      if (file.endsWith('.woff2')) res.setHeader('Cache-Control', 'public, max-age=31536000');
+    }
+  })
+);
 
 app.get('/config', (req, res) =>
   res.json({
@@ -77,21 +85,9 @@ app.get('/config', (req, res) =>
   })
 );
 
-// Lightweight health check for monitoring / load-balancer probes.
-app.get('/healthz', (req, res) =>
-  res.json({
-    status: 'ok',
-    uptime: Math.round(process.uptime()),
-    sets: order.length,
-    rooms: manager.count(),
-    admins: admins.list().length,
-    players: manager.list().reduce((n, r) => n + r.players, 0),
-    // Which pod answered, and whether shared state is on. Invaluable when
-    // debugging room affinity: hit /healthz repeatedly and watch the id change.
-    replica: process.env.HOSTNAME || 'single',
-    redis: redis.enabled()
-  })
-);
+// Lightweight health check for monitoring / load-balancer probes. It is public,
+// so it says nothing about the games or accounts; the startup log has the details.
+app.get('/healthz', (req, res) => res.json({ status: 'ok' }));
 
 // ---- Realtime ----
 const server = http.createServer(app);
@@ -107,10 +103,9 @@ registerSocketHandlers(io, manager);
 async function boot() {
   if (redis.enabled()) {
     redis.connect();
-    // Socket.IO's Redis adapter relays broadcasts between replicas. With room
-    // affinity at the ingress a single pod normally owns a whole game, so this
-    // is belt-and-braces: it keeps things correct while the hash rebalances
-    // after a pod is added or removed.
+    // Socket.IO's Redis adapter relays broadcasts between replicas. It does not
+    // share game state, so more than one replica still does not work: see
+    // docs/scaling.md.
     const pubClient = redis.getClient();
     const subClient = pubClient.duplicate();
     io.adapter(createAdapter(pubClient, subClient));
@@ -130,7 +125,7 @@ function listen() {
         superEnabled: !!config.SUPER_ADMIN_PASSWORD,
         admins: admins.list().length,
         store: store.filePath(),
-        redis: redis.enabled() ? 'enabled (multi-replica)' : 'disabled (single node)'
+        redis: redis.enabled() ? 'enabled' : 'disabled'
       },
       `Quiz server listening on :${config.PORT}`
     );

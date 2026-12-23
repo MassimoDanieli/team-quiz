@@ -1,0 +1,109 @@
+# Changelog
+
+Newest first. Dates are from git. Versions before 1.5.0 are not in git: those entries come
+from an older version of the technical overview.
+
+## 1.14.0 (2026-12-23)
+
+### Added
+
+- New design for every page: player screen, big screen, host panel, admin page, guide and
+  technical overview (see `DESIGN.md`).
+- Voting in two steps: select an answer, then lock it in.
+- Keyboard and screen reader support, and reduced motion.
+- A warning for the last 10 seconds, shown only to a team that hasn't locked in.
+- "Leave game", and the same place back after a reload or a lost connection.
+- On the big screen, each team's answer in its circle after the reveal, and the winner.
+
+### Changed
+
+- A locked answer is sent only to its own team until the reveal.
+- The host panel hides the correct answer until the host asks for it, and asks before
+  revealing while a team hasn't locked in.
+- A player has one active tab: the newest takes over.
+- Changing a password signs out the account's other open sessions at once.
+- `/healthz` returns only an OK status.
+- The server setup script installs Node.js 24.
+
+### Fixed
+
+- A question could come up twice in one match while others were left.
+- The player rules always said 3 points, even when the host had set another target.
+- The target score accepted values that weren't whole numbers.
+- The top bar moved between pages.
+- The scaling document said that several copies of the server could run.
+
+## 1.13.3 (2026-12-20)
+
+- Removing a host account or resetting its password ends its sessions at once.
+- Wrong game codes count towards the limit on failed attempts.
+
+## 1.13.2 (2026-12-02)
+
+- Login limits can no longer be avoided behind an AWS load balancer by sending a false
+  address.
+- The room password has its own limit on wrong attempts.
+- Node.js 24 for the Docker image and CI, and monthly dependency updates.
+- Security updates for `engine.io`, `ws`, `proxy-addr`, `body-parser` and `qs`.
+
+## 1.13.1 (2026-08-06)
+
+- Security updates for `socket.io-parser`, `body-parser` and `brace-expansion`.
+
+## 1.13.0 (2026-08-06)
+
+- The host can set the target score for each room, from 1 to 20, before the match starts.
+
+## 1.12.0 (2026-08-06)
+
+- Optional Redis for host accounts and question history. Files remain the default.
+- Safer defaults in the Helm chart, and `docs/scaling.md`.
+
+## 1.11.0 (2026-07-11)
+
+- New sets: Observability & Monitoring, and Python & Scripting (30 questions each).
+- Security grows from 60 to 90 questions; Linux, Git and AWS grow to 40 each.
+- 18 sets and 664 questions in total.
+
+## 1.10.0 (2026-07-10)
+
+- The big screen.
+- Sounds at the reveal, made in the browser, with a mute button.
+- Stray hidden files in the questions folder no longer stop the server from starting.
+
+## 1.9.0 (2026-07-10)
+
+- Sign-in sessions use temporary tokens instead of keeping the password in the browser, with
+  a "Sign out" button.
+- Repeated failed logins are blocked for a while.
+- The player ID that others see can no longer be used to take over a player's place.
+
+## 1.8.0 (2026-07-09)
+
+- Docker Compose setup with optional automatic HTTPS, and a Docker image that keeps its data
+  in a volume.
+- CI builds the Docker image and checks that it starts.
+
+## 1.7.0 (2026-07-09)
+
+- Host accounts, created by a super-admin, replace the shared host password. Each host
+  controls only their own room.
+
+## 1.6.0 (2026-07-09)
+
+- Several games at once, each in its own room with a 4-digit code.
+
+## 1.5.0 (2026-07-08)
+
+- First version in git, with 16 sets and 534 questions.
+- New sets: Azure, Networking, Containers & Kubernetes, CI/CD & IaC, and Databases.
+
+## Before git
+
+- **1.4.0:** difficulties renamed to medium, hard and pro; automatic checks for question sets;
+  a Security set.
+- **1.3.0:** the host password can be changed from the host panel; the guide and technical
+  overview get their current addresses, and the old ones redirect.
+- **1.2.0:** difficulty levels, and no scripts inside the pages.
+- **1.1.0:** question timer, ending a match early, switching set during a match, and a recap at
+  the end.
