@@ -103,7 +103,6 @@ for (const password of ['', 'letmein']) {
       const { team } = place('one');
       const newer = await join('one');
       await until(() => older.replaced, 'the older tab is told');
-      assert.strictEqual(newer.replaced, false);
       assert.strictEqual(engine.connectedPlayers().length, 2, 'one player, not two');
 
       older.sock.emit('team:vote', { answer: 3, question: 1 });
@@ -112,8 +111,10 @@ for (const password of ['', 'letmein']) {
       assert.strictEqual(place('one').connected, true, 'the newer tab keeps the place');
       assert.strictEqual(engine.game.votes[team], null, 'the older tab cannot vote');
       newer.sock.emit('team:vote', { answer: 2, question: 1 });
-      await until(() => engine.game.votes[team] === 2, 'the newer tab votes');
-      assert.strictEqual(newer.state.ownVote, 2);
+      // The server counts the vote before the tab hears back, so wait for the tab.
+      await until(() => newer.state.ownVote === 2, 'the newer tab sees its vote');
+      assert.strictEqual(engine.game.votes[team], 2);
+      assert.strictEqual(newer.replaced, false, 'never told it was replaced');
     });
 
     test('leaving gives the place up for good', async () => {
