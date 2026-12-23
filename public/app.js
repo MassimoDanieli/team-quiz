@@ -252,6 +252,7 @@ function render(s) {
   if (newQuestion) {
     picked = null;
     lockSent = false;
+    scrollTo(0, 0); // the last explanation may have been scrolled to
   }
   // An update can remove the control that has focus; note it before drawing.
   const hadFocus = $('gameScreen').contains(document.activeElement);
@@ -384,6 +385,15 @@ function renderQuestion(s, team, revealed) {
   show('lockBtn', open);
   if (s.phase === 'question') renderAction(s, team, open);
 
+  // Start again for a new question; after that only shrink, so nothing jumps.
+  if (s.phase === 'question')
+    fitQuestion(
+      s,
+      team,
+      open,
+      !prev || prev.questionNumber !== s.questionNumber || prev.phase !== 'question'
+    );
+
   show('result', revealed);
   if (revealed) {
     setText('verdict', verdictText(s, team));
@@ -490,6 +500,67 @@ function svgIcon(id) {
   return svg;
 }
 
+// ---- Fit ---- the question, the answers and the lock bar on screen together.
+// Tighter spacing first, then smaller text (play.css keeps answers at 1rem or more).
+const FITS = [1, 0.8, 0.6, 0.4].map((room) => [room, 1]);
+for (let pct = 95; pct >= 35; pct -= 5) FITS.push([0.4, pct / 100]);
+let fitStep = 0;
+
+function fitQuestion(s, team, open, fresh) {
+  if (fresh) fitStep = 0;
+  const panel = $('qpanel');
+  const act = $('actRow');
+  const fits = () => {
+    const end = $('qoptions').getBoundingClientRect().bottom + scrollY;
+    const gap = parseFloat(getComputedStyle(act).marginTop);
+    return end + gap + act.offsetHeight <= document.documentElement.clientHeight;
+  };
+  // The lock bar grows during a question: try its tallest contents too.
+  const picks = () => {
+    setText('lockBtn', 'Lock in D for the team');
+    setText('actHint', HINT_PICKED);
+    show('actHint', true);
+    show('actTime', secondsLeft() !== null);
+    show('warn', false);
+  };
+  const warns = () => {
+    setText('warnTime', '10 seconds left.');
+    setText('warnText', WARN_PICKED);
+    show('actHint', false);
+    show('actTime', false);
+    show('warn', true);
+  };
+  const states = !open ? [() => {}] : secondsLeft() === null ? [picks] : [picks, warns];
+  for (; ; fitStep++) {
+    panel.style.setProperty('--room', String(FITS[fitStep][0]));
+    panel.style.setProperty('--type', String(FITS[fitStep][1]));
+    const ok = states.every((state) => {
+      state();
+      return fits();
+    });
+    if (ok || fitStep === FITS.length - 1) break;
+  }
+  renderAction(s, team, open);
+}
+
+function refit(fresh) {
+  if (!prev || prev.phase !== 'question' || $('qpanel').hidden) return;
+  const team = myTeam(prev);
+  fitQuestion(prev, team, !!team && !prev.votes[team], fresh);
+}
+// Scrolling on a phone hides the address bar, which also resizes the window:
+// the text must not grow under the reader's finger.
+let fitWidth = innerWidth;
+addEventListener('resize', () => {
+  refit(innerWidth !== fitWidth || scrollY === 0);
+  fitWidth = innerWidth;
+});
+document.fonts.ready.then(() => refit(true));
+
+const HINT_PICKED =
+  'Only you can see your pick. Has everyone had a say? Once locked, it can’t be changed.';
+const WARN_PICKED = 'Your pick only counts once it’s locked in.';
+
 function renderAction(s, team, open) {
   const ready = open && picked !== null && !lockSent && socket.connected;
   $('lockBtn').setAttribute('aria-disabled', String(!ready));
@@ -508,12 +579,7 @@ function renderAction(s, team, open) {
   if (soon) {
     const left = secondsLeft();
     setText('warnTime', left + (left === 1 ? ' second left.' : ' seconds left.'));
-    setText(
-      'warnText',
-      picked !== null
-        ? 'Your pick only counts once it’s locked in.'
-        : 'Agree on an answer and lock it in.'
-    );
+    setText('warnText', picked !== null ? WARN_PICKED : 'Agree on an answer and lock it in.');
     return;
   }
   let hint;
@@ -521,8 +587,7 @@ function renderAction(s, team, open) {
   else if (!open) hint = 'Locked in. Waiting for ' + s.teams[other(team)].name + '.';
   else if (picked === null)
     hint = 'Talk it over first. One answer per team, and it can’t be changed.';
-  else
-    hint = 'Only you can see your pick. Has everyone had a say? Once locked, it can’t be changed.';
+  else hint = HINT_PICKED;
   setText('actHint', hint);
 }
 

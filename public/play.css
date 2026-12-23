@@ -146,8 +146,12 @@ button { cursor: pointer; }
   .game { grid-template-columns: minmax(0, 1fr) 25rem; gap: 5rem; }
 }
 .meta { font-size: var(--body); }
-.question { line-height: 1.18; margin: 0.25rem 0 1.75rem; overflow-wrap: break-word; text-wrap: pretty; }
-.question[data-long] { font-size: calc(var(--q) * 0.84); }
+/* app.js lowers --room (spacing) and then --type (text) until the question, the
+   answers and the lock bar fit the window. Answers never go below 1rem. */
+/* Player page only: the big screen and the host panel have their own sizes. */
+.fit { --q-fit: max(1.25rem, calc(var(--q) * var(--type, 1))); --a-fit: max(1rem, calc(var(--a) * var(--type, 1))); }
+.question { font-size: var(--q-fit, var(--q)); line-height: 1.18; margin: 0.25rem 0 calc(1.75rem * var(--room, 1)); overflow-wrap: break-word; text-wrap: pretty; }
+.question[data-long] { font-size: max(1.25rem, calc(var(--q-fit, var(--q)) * 0.84)); }
 /* Once answered, the question steps back so the explanation is on screen. */
 .question[data-done] { font-size: max(1.375rem, calc(var(--q) * 0.6)); margin-bottom: 1.25rem; }
 
@@ -169,8 +173,8 @@ button { cursor: pointer; }
 @media (max-width: 39.99rem) { .winner { --side: 1.75rem; } }
 
 #qoptions fieldset { border: 0; min-width: 0; }
-.answers { list-style: none; display: grid; gap: 0.75rem; }
-.answer { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0.75em; background: var(--paper); border: 2px solid var(--ink); border-radius: 0.75rem; padding: 0.5em 0.7em; min-height: 2.35em; font-size: var(--a); line-height: 1.25; }
+.answers { list-style: none; display: grid; gap: calc(0.75rem * var(--room, 1)); }
+.answer { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0.75em; background: var(--paper); border: 2px solid var(--ink); border-radius: 0.75rem; padding: calc(0.5em * var(--room, 1)) 0.7em; font-size: var(--a-fit, var(--a)); line-height: 1.25; }
 .answer .txt { flex: 1 1 calc(100% - 3em); min-width: 0; overflow-wrap: anywhere; }
 .key { flex: none; width: 1.7em; height: 1.7em; display: grid; place-items: center; border: 2px solid currentColor; border-radius: 50%; font-weight: 700; line-height: 1; }
 .tag { display: flex; align-items: center; gap: 0.4em; font-size: max(1rem, 0.72em); font-weight: 700; }
@@ -197,9 +201,10 @@ label.answer:has(:focus-visible) { outline: 4px solid var(--ink); outline-offset
 .answer.correct { background: var(--right); border: 8px double var(--ink); }
 .answer.wrong { background: var(--wrong-bg); border: 4px dashed var(--wrong); }
 .answer.wrong .tags { color: var(--wrong); }
-.answers.revealed .answer.plain { font-size: calc(var(--a) * 0.8); background: transparent; border-color: var(--rule); }
+.answers.revealed .answer.plain { font-size: max(1rem, calc(var(--a-fit, var(--a)) * 0.8)); background: transparent; border-color: var(--rule); }
 
-.act { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.75rem; margin-top: 0.75rem; padding: 0.75rem 0; }
+.act { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.75rem; margin-top: calc(0.75rem * var(--room, 1)); padding: calc(0.75rem * var(--room, 1)) 0; }
+.act .primary { font-size: var(--a-fit, var(--a)); }
 /* The lock button, clock and warning stay in reach however long the question
    is, down to a phone held sideways. Below that (heavy zoom) they would cover
    the question, so they scroll with it. */
@@ -208,7 +213,7 @@ label.answer:has(:focus-visible) { outline: 4px solid var(--ink); outline-offset
   .act { position: sticky; bottom: 0; background: var(--ground); }
 }
 .act p { flex: 1 1 16rem; max-width: 34em; }
-.act-time { font-weight: 700; font-size: var(--a); font-variant-numeric: tabular-nums; }
+.act-time { font-weight: 700; font-size: var(--a-fit, var(--a)); font-variant-numeric: tabular-nums; }
 .act .warn { display: flex; align-items: center; gap: 0.75rem; background: var(--paper); border: 4px solid var(--ink); border-radius: 0.75rem; padding: 0.5rem 1rem; line-height: 1.35; animation: warn-in 0.3s var(--ease); }
 .warn b { font-variant-numeric: tabular-nums; }
 .warn .icon { width: 1.75em; height: 1.75em; stroke-width: 2.5; }
@@ -232,7 +237,8 @@ label.answer:has(:focus-visible) { outline: 4px solid var(--ink); outline-offset
 /* Team status */
 .teams h2 { margin-bottom: 1rem; }
 .sets { display: none; width: 100%; overflow: visible; }
-@media (min-width: 68.75rem) { .sets { display: block; margin-bottom: 1.25rem; } }
+/* Smaller circles in short windows, so the clock below them stays on screen. */
+@media (min-width: 68.75rem) { .sets { display: block; margin-bottom: 1.25rem; max-height: max(5rem, calc(50vh - 10rem)); } }
 .fill { opacity: 0; transform: scale(0.6); transform-origin: center; transform-box: fill-box; transition: opacity 0.25s, transform 0.5s var(--ease); }
 /* Team colour with an ink edge under it: orange alone is too pale on green. */
 .case, .edge { fill: none; stroke-dasharray: 18 9.42; }
