@@ -282,6 +282,10 @@ function render(s) {
     }
   }
 
+  // Last, when nothing of the phase before is left on the page to be measured.
+  // Starts again for a new question; after that only shrinks, so nothing jumps.
+  if (s.phase === 'question') fitQuestion(s, team, !!team && !s.votes[team], newQuestion);
+
   announceChanges(s, team, newQuestion);
 
   // Never take focus from something still on screen; only rescue lost focus.
@@ -383,16 +387,6 @@ function renderQuestion(s, team, revealed) {
 
   show('actRow', s.phase === 'question');
   show('lockBtn', open);
-  if (s.phase === 'question') renderAction(s, team, open);
-
-  // Start again for a new question; after that only shrink, so nothing jumps.
-  if (s.phase === 'question')
-    fitQuestion(
-      s,
-      team,
-      open,
-      !prev || prev.questionNumber !== s.questionNumber || prev.phase !== 'question'
-    );
 
   show('result', revealed);
   if (revealed) {
