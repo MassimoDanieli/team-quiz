@@ -145,6 +145,14 @@ button { cursor: pointer; }
   .join label { margin-top: 0.75rem; }
   .join .primary { font-size: 1.5rem; padding: 0.5em 1em; }
 }
+@media (max-height: 47.99rem) and (max-width: 39.99rem) {
+  .join { padding-top: 1rem; }
+  .join .lead, .join .about { margin-top: 0.25rem; line-height: 1.4; }
+  .join form { margin-top: 1rem; }
+  .join label { margin-top: 0.625rem; }
+  .join .error:empty { margin-top: 0; }
+  .join form .primary { padding-block: 0.55em; }
+}
 
 /* Game */
 /* A long word breaks inside its box instead of widening the page. Code names
