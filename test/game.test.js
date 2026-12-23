@@ -353,7 +353,7 @@ describe('admin & super-admin authentication', () => {
       err = e;
     });
     host.sock.emit('admin:login', { username: 'host', password: 'nope' });
-    await sleep(300);
+    await until(() => ok || err);
     assert.strictEqual(ok, false);
     assert.ok(err, 'should receive adminAuthError');
     host.sock.emit('host:start');
@@ -395,10 +395,10 @@ describe('admin & super-admin authentication', () => {
     let state = null;
     su.sock.on('superState', (s2) => (state = s2));
     su.sock.emit('super:login', { username: 'root', password: 'rootpass1' });
-    await sleep(300);
+    await until(() => state);
     assert.ok(state, 'super login returns state');
     su.sock.emit('super:createAdmin', { username: 'pippo', password: 'pippopw1' });
-    await sleep(300);
+    await until(() => state.admins.some((a) => a.username === 'pippo'));
     assert.ok(
       state.admins.some((a) => a.username === 'pippo'),
       'pippo now exists'
@@ -408,7 +408,7 @@ describe('admin & super-admin authentication', () => {
     let code = null;
     p.sock.on('adminAuthOk', (x) => (code = x && x.code));
     p.sock.emit('admin:login', { username: 'pippo', password: 'pippopw1' });
-    await sleep(300);
+    await until(() => code);
     assert.match(String(code), /^\d{4}$/);
     su.sock.close();
     p.sock.close();
@@ -421,7 +421,7 @@ describe('admin & super-admin authentication', () => {
     su.sock.on('superAuthOk', () => (ok = true));
     su.sock.on('superAuthError', (e) => (err = e));
     su.sock.emit('super:login', { username: 'root', password: 'wrong' });
-    await sleep(300);
+    await until(() => ok || err);
     assert.strictEqual(ok, false);
     assert.ok(err);
     su.sock.close();
@@ -436,7 +436,7 @@ describe('admin & super-admin authentication', () => {
       code1 = p && p.code;
     });
     h1.sock.emit('admin:login', { username: 'host', password: 'hostpass1' });
-    await sleep(300);
+    await until(() => token);
     assert.ok(token, 'login returns a session token');
     h1.sock.close();
 
@@ -444,7 +444,7 @@ describe('admin & super-admin authentication', () => {
     let code2 = null;
     h2.sock.on('adminAuthOk', (p) => (code2 = p && p.code));
     h2.sock.emit('admin:resume', { token });
-    await sleep(300);
+    await until(() => code2);
     assert.strictEqual(code2, code1, 'resume reopens the same room, no password sent');
     h2.sock.close();
   });
@@ -454,7 +454,7 @@ describe('admin & super-admin authentication', () => {
     let err = null;
     h.sock.on('adminAuthError', (e) => (err = e));
     h.sock.emit('admin:resume', { token: 'not-a-real-token' });
-    await sleep(300);
+    await until(() => err);
     assert.ok(err, 'garbage token is rejected');
     h.sock.close();
   });
@@ -464,7 +464,7 @@ describe('admin & super-admin authentication', () => {
     let token = null;
     h1.sock.on('adminAuthOk', (p) => (token = p && p.token));
     h1.sock.emit('admin:login', { username: 'host', password: 'hostpass1' });
-    await sleep(300);
+    await until(() => token);
     assert.ok(token);
     h1.sock.emit('admin:logout');
     await sleep(200);
@@ -476,7 +476,7 @@ describe('admin & super-admin authentication', () => {
     h2.sock.on('adminAuthOk', () => (ok = true));
     h2.sock.on('adminAuthError', (e) => (err = e));
     h2.sock.emit('admin:resume', { token });
-    await sleep(300);
+    await until(() => ok || err);
     assert.strictEqual(ok, false);
     assert.ok(err, 'revoked token no longer resumes a session');
     h2.sock.close();
@@ -487,7 +487,7 @@ describe('admin & super-admin authentication', () => {
     let token = null;
     su1.sock.on('superAuthOk', (p) => (token = p && p.token));
     su1.sock.emit('super:login', { username: 'root', password: 'rootpass1' });
-    await sleep(300);
+    await until(() => token);
     assert.ok(token);
     su1.sock.close();
 
@@ -495,7 +495,7 @@ describe('admin & super-admin authentication', () => {
     let ok = false;
     su2.sock.on('superAuthOk', () => (ok = true));
     su2.sock.emit('super:resume', { token });
-    await sleep(300);
+    await until(() => ok);
     assert.strictEqual(ok, true);
     su2.sock.close();
   });
@@ -505,7 +505,7 @@ describe('admin & super-admin authentication', () => {
     let token = null;
     su1.sock.on('superAuthOk', (p) => (token = p && p.token));
     su1.sock.emit('super:login', { username: 'root', password: 'rootpass1' });
-    await sleep(300);
+    await until(() => token);
     su1.sock.emit('super:logout');
     await sleep(200);
     su1.sock.close();
@@ -516,7 +516,7 @@ describe('admin & super-admin authentication', () => {
     su2.sock.on('superAuthOk', () => (ok = true));
     su2.sock.on('superAuthError', (e) => (err = e));
     su2.sock.emit('super:resume', { token });
-    await sleep(300);
+    await until(() => ok || err);
     assert.strictEqual(ok, false);
     assert.ok(err);
     su2.sock.close();
@@ -534,8 +534,10 @@ describe('login throttling (v1.9.0)', () => {
     // src/loginThrottle.js blocks after 8 failed attempts in the window.
     for (let i = 0; i < 8; i++) {
       const s = connect(server.url);
+      let refused = false;
+      s.sock.on('adminAuthError', () => (refused = true));
       s.sock.emit('admin:login', { username: 'host', password: 'wrong' });
-      await sleep(120);
+      await until(() => refused);
       s.sock.close();
     }
     // Even correct credentials are now rejected — the block is per-IP, not per-account.
@@ -545,7 +547,7 @@ describe('login throttling (v1.9.0)', () => {
     s.sock.on('adminAuthOk', () => (ok = true));
     s.sock.on('adminAuthError', (e) => (err = e));
     s.sock.emit('admin:login', { username: 'host', password: 'hostpass1' });
-    await sleep(300);
+    await until(() => ok || err);
     assert.strictEqual(ok, false);
     assert.ok(
       err && /too many attempts/i.test(err.reason || ''),
@@ -605,7 +607,7 @@ describe('spectator view (v1.10.0)', () => {
     let err = null;
     spec.sock.on('spectateError', (e) => (err = e));
     spec.sock.emit('spectator:join', { code: '0000' });
-    await sleep(300);
+    await until(() => err);
     assert.ok(err && err.badCode, 'bad code rejected');
     spec.sock.close();
   });
@@ -627,7 +629,7 @@ describe('spectator password gate (v1.10.0)', () => {
     let err = null;
     bad.sock.on('spectateError', (e) => (err = e));
     bad.sock.emit('spectator:join', { code });
-    await sleep(300);
+    await until(() => err);
     assert.ok(err, 'missing password rejected');
     bad.sock.close();
 
@@ -635,7 +637,7 @@ describe('spectator password gate (v1.10.0)', () => {
     let spectating = null;
     ok.sock.on('spectating', (x) => (spectating = x));
     ok.sock.emit('spectator:join', { code, password: 'roompass' });
-    await sleep(300);
+    await until(() => spectating);
     assert.ok(spectating, 'correct password admits the spectator');
     ok.sock.close();
     host.sock.close();
@@ -660,8 +662,10 @@ describe('login throttling behind a load balancer (v1.13.2)', () => {
   test('a new spoofed X-Real-IP per attempt does not escape the block', async () => {
     for (let i = 0; i < 8; i++) {
       const s = connect(server.url, viaAlb());
+      let refused = false;
+      s.sock.on('adminAuthError', () => (refused = true));
       s.sock.emit('admin:login', { username: 'host', password: 'wrong' });
-      await sleep(120);
+      await until(() => refused);
       s.sock.close();
     }
     const s = connect(server.url, viaAlb());
@@ -670,7 +674,7 @@ describe('login throttling behind a load balancer (v1.13.2)', () => {
     s.sock.on('adminAuthOk', () => (ok = true));
     s.sock.on('adminAuthError', (e) => (err = e));
     s.sock.emit('admin:login', { username: 'host', password: 'hostpass1' });
-    await sleep(300);
+    await until(() => ok || err);
     assert.strictEqual(ok, false);
     assert.ok(err && /too many attempts/i.test(err.reason || ''), 'still blocked');
     s.sock.close();
@@ -681,7 +685,7 @@ describe('login throttling behind a load balancer (v1.13.2)', () => {
     let ok = false;
     s.sock.on('adminAuthOk', () => (ok = true));
     s.sock.emit('admin:login', { username: 'host', password: 'hostpass1' });
-    await sleep(300);
+    await until(() => ok);
     assert.strictEqual(ok, true);
     s.sock.close();
   });
@@ -702,6 +706,8 @@ describe('room password throttling (v1.13.2)', () => {
     // 30 wrong attempts from one IP, spread over sockets (each socket is rate limited).
     for (let i = 0; i < 3; i++) {
       const s = connect(server.url);
+      let refused = 0;
+      s.sock.on('joinError', () => refused++);
       for (let j = 0; j < 10; j++) {
         s.sock.emit('player:join', {
           playerId: 'g-' + i + '-' + j,
@@ -710,7 +716,7 @@ describe('room password throttling (v1.13.2)', () => {
           code
         });
       }
-      await sleep(200);
+      await until(() => refused === 10);
       s.sock.close();
     }
     const late = connect(server.url);
@@ -719,7 +725,7 @@ describe('room password throttling (v1.13.2)', () => {
     late.sock.on('joinError', (e) => (err = e));
     late.sock.on('joined', () => (joined = true));
     late.sock.emit('player:join', { playerId: 'late', name: 'Late', password: 'roompass', code });
-    await sleep(300);
+    await until(() => joined || err);
     assert.strictEqual(joined, false);
     assert.ok(err && /too many attempts/i.test(err.reason || ''), 'room password throttled');
     late.sock.close();
@@ -729,7 +735,7 @@ describe('room password throttling (v1.13.2)', () => {
     let ok = false;
     again.sock.on('adminAuthOk', () => (ok = true));
     again.sock.emit('admin:login', { username: 'host', password: 'hostpass1' });
-    await sleep(300);
+    await until(() => ok);
     assert.strictEqual(ok, true, 'host login unaffected');
     again.sock.close();
     host.sock.close();
@@ -775,7 +781,7 @@ describe('host-configurable win score (v1.13.0)', () => {
       let err = null;
       host.sock.on('hostError', (e) => (err = e));
       host.sock.emit('host:setWinScore', { score: 1 });
-      await sleep(300);
+      await until(() => err);
       assert.ok(err && /before the match starts/.test(err.reason), 'hostError sent');
       assert.strictEqual(host.st.cur.winScore, target);
 
