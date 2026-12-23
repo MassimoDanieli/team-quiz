@@ -29,6 +29,8 @@ function waitPort(port, timeoutMs = 8000) {
   });
 }
 
+const clients = []; // every socket opened, closed when its server stops
+
 async function startServer(env = {}) {
   const port = 3000 + Math.floor(Math.random() * 5000);
   const dataFile = path.join(os.tmpdir(), `tq-test-${port}-${Date.now()}.json`);
@@ -63,6 +65,8 @@ async function startServer(env = {}) {
     url: `http://localhost:${port}`,
     adminsFile,
     stop() {
+      // Also after a failed test: a client left open would reconnect for ever.
+      clients.splice(0).forEach((sock) => sock.close());
       proc.kill('SIGKILL');
       try {
         fs.unlinkSync(dataFile);
@@ -80,6 +84,7 @@ async function startServer(env = {}) {
 
 function connect(url, extraHeaders) {
   const sock = io(url, { forceNew: true, transports: ['websocket'], extraHeaders });
+  clients.push(sock);
   const st = { cur: null, code: null };
   sock.on('state', (s) => {
     st.cur = s;
@@ -128,7 +133,10 @@ async function setupMatch(url, stackId) {
   host.sock.emit('host:drawTeams');
   await waitFor(host.st, (s) => s.phase === 'ready');
   host.sock.emit('host:start');
-  await waitFor(host.st, (s) => s.phase === 'question');
+  // Each client gets its own update, so wait for all three. The room is shared between
+  // tests: until everyone has a team, this may still be the previous test's question.
+  const started = (s) => s.phase === 'question' && s.players.every((p) => p.team);
+  for (const { st } of [host, a, b]) await waitFor(st, started);
   return { host, a, b, code };
 }
 
