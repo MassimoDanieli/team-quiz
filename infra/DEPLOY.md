@@ -10,6 +10,20 @@ deployed and started under systemd automatically.
                     (Let's Encrypt cert)
 ```
 
+> **Warning: use `terraform apply` only to set up a new server, never to update a live one.**
+> It runs `setup.sh` again, which on a live server:
+>
+> - replaces the nginx site with a plain HTTP one, so **HTTPS stops working** until certbot
+>   runs again (automatic only with `route53_zone_id`);
+> - rewrites `/etc/team-quiz.env` from your local `terraform.tfvars`, so a value missing there
+>   is lost. Without `super_admin_password`, **the super-admin panel is locked**;
+> - copies the new files but **doesn't restart the running service**, so new pages are served
+>   by the old server code.
+>
+> Any change to the app or to `setup.sh` is enough to trigger this, even if you only meant to
+> change something else. To update the app, follow
+> [Updating the app later](#updating-the-app-later).
+
 ## Prerequisites
 - Terraform >= 1.3 and AWS credentials configured (`aws configure` / env vars / SSO).
 - An existing **EC2 key pair** and the matching private key file locally.
@@ -48,11 +62,41 @@ setup script waits for DNS then runs certbot automatically. Done.
 Then open `https://your.domain` (players) and `https://your.domain/host.html` (host).
 
 ## Updating the app later
-Re-running `terraform apply` re-deploys when `server.js` or `setup.sh` changes (the
-`null_resource` triggers on their hashes). Or push a change by hand:
+Don't use `terraform apply` for this (see the warning at the top). Prepare the new version in
+its own folder, then swap the folders. A restart ends running games and signs hosts out, so
+check first that no game is open: `/admin.html` lists them.
+
+1. On your computer, pack the version on `main` and upload it:
+   ```bash
+   git fetch origin
+   git archive --format=tar.gz -o /tmp/tq.tar.gz origin/main \
+     server.js store.js package.json package-lock.json src questions public README.md
+   scp -i <key.pem> /tmp/tq.tar.gz ubuntu@<ip>:/tmp/tq.tar.gz
+   ```
+2. On the server, prepare the new folder. The site stays up:
+   ```bash
+   sudo install -d -o ubuntu -g ubuntu /opt/team-quiz-new
+   tar xzf /tmp/tq.tar.gz -C /opt/team-quiz-new
+   cp -p /opt/team-quiz/enable-https.sh /opt/team-quiz-new/
+   cd /opt/team-quiz-new && npm ci --omit=dev
+   ```
+3. Back up the question history, the admin accounts and the settings:
+   ```bash
+   B=/var/backups/team-quiz-$(date +%F-%H%M)
+   sudo install -d -m 700 -o ubuntu "$B"
+   sudo cp -p /var/lib/team-quiz/{state,admins}.json /etc/team-quiz.env "$B"/
+   ```
+4. Switch. `/opt/team-quiz-old` must not exist yet:
+   ```bash
+   sudo mv /opt/team-quiz /opt/team-quiz-old && sudo mv /opt/team-quiz-new /opt/team-quiz \
+     && sudo systemctl restart team-quiz
+   curl -s localhost:3000/healthz     # {"status":"ok"}
+   ```
+
+To go back, swap the folders again and restart:
 ```bash
-scp -i <key.pem> server.js ubuntu@<ip>:/opt/team-quiz/server.js
-ssh -i <key.pem> ubuntu@<ip> 'sudo systemctl restart team-quiz'
+sudo mv /opt/team-quiz /opt/team-quiz-failed && sudo mv /opt/team-quiz-old /opt/team-quiz \
+  && sudo systemctl restart team-quiz
 ```
 
 ## Operating the box
