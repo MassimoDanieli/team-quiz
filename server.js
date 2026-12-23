@@ -92,6 +92,18 @@ app.get('/config', (req, res) =>
 // so it says nothing about the games or accounts; the startup log has the details.
 app.get('/healthz', (req, res) => res.json({ status: 'ok' }));
 
+// A request that can't be read, such as a broken address, gets a short answer:
+// Express's own page would show file paths from the server.
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+  const bad = err.status >= 400 && err.status < 500;
+  if (!bad) logger.error({ err }, 'request failed');
+  return res
+    .status(bad ? err.status : 500)
+    .type('text')
+    .send(bad ? 'Bad request' : 'Something went wrong');
+});
+
 // ---- Realtime ----
 const server = http.createServer(app);
 const io = new Server(server, {

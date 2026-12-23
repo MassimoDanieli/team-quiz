@@ -5,6 +5,7 @@ const logger = require('./logger');
 const admins = require('./admins');
 const sessions = require('./sessions');
 const loginThrottle = require('./loginThrottle');
+const { MESSAGES, read } = require('./messages');
 const { clientIp, safeEqual } = require('./util');
 
 // Wrong room passwords AND wrong room codes (player:join, spectator:join):
@@ -150,6 +151,16 @@ function registerSocketHandlers(io, manager) {
     }
   }
 
+  // One game's trouble stays in that game: the error is logged, and the server goes on.
+  function guard(what, fn) {
+    try {
+      return fn();
+    } catch (err) {
+      logger.error({ err, what }, 'could not be handled');
+      return undefined;
+    }
+  }
+
   io.on('connection', (socket) => {
     socket.data.role = null; // 'super' | 'admin' | 'player'
     socket.data.code = null;
@@ -174,6 +185,19 @@ function registerSocketHandlers(io, manager) {
       next();
     });
 
+    // The only way to listen to a client: the message is checked first (messages.js),
+    // and whatever goes wrong ends with it.
+    const on = (event, handler) => {
+      if (!Object.hasOwn(MESSAGES, event)) throw new Error('not in messages.js: ' + event);
+      socket.on(event, (payload) =>
+        guard(event, () => {
+          const { data, refusal } = read(event, payload);
+          if (data) handler(data);
+          else if (refusal) socket.emit(...refusal);
+        })
+      );
+    };
+
     // Run fn(engine) only if this socket is an admin who OWNS its room, then broadcast.
     const asAdmin = (fn) => {
       if (socket.data.role !== 'admin') return;
@@ -193,7 +217,7 @@ function registerSocketHandlers(io, manager) {
     };
 
     // ================= SUPER-ADMIN =================
-    socket.on('super:login', ({ username, password } = {}) => {
+    on('super:login', ({ username, password }) => {
       const ip = clientIp(socket, config.TRUST_PROXY, config.TRUST_PROXY_HOPS);
       if (loginThrottle.isBlocked(ip)) {
         logger.warn({ id: socket.id, ip }, 'super-admin login throttled');
@@ -223,7 +247,7 @@ function registerSocketHandlers(io, manager) {
 
     // Resume a super-admin session from a previously issued token — no
     // password involved, so the client never needs to keep one around.
-    socket.on('super:resume', ({ token } = {}) => {
+    on('super:resume', ({ token }) => {
       const s = sessions.verify(token);
       if (!s || s.role !== 'super') {
         socket.emit('superAuthError', { reason: 'Session expired, please sign in again' });
@@ -235,13 +259,13 @@ function registerSocketHandlers(io, manager) {
       socket.emit('superState', superSnapshot());
     });
 
-    socket.on('super:logout', () => {
+    on('super:logout', () => {
       if (socket.data.sessionToken) sessions.revoke(socket.data.sessionToken);
       socket.data.role = null;
       socket.data.sessionToken = null;
     });
 
-    socket.on('super:createAdmin', ({ username, password } = {}) =>
+    on('super:createAdmin', ({ username, password }) =>
       asSuper(() => {
         const r = admins.create(username, password, 'super');
         if (!r.ok) socket.emit('superError', { reason: r.error });
@@ -249,7 +273,7 @@ function registerSocketHandlers(io, manager) {
       })
     );
 
-    socket.on('super:removeAdmin', ({ username } = {}) =>
+    on('super:removeAdmin', ({ username }) =>
       asSuper(() => {
         const code = manager.removeByAdmin(username); // close their room, if any
         if (code) io.to(`${code}:players`).emit('roomClosed');
@@ -260,7 +284,7 @@ function registerSocketHandlers(io, manager) {
       })
     );
 
-    socket.on('super:resetPassword', ({ username, password } = {}) =>
+    on('super:resetPassword', ({ username, password }) =>
       asSuper(() => {
         const r = admins.setPassword(username, password);
         if (!r.ok) socket.emit('superError', { reason: r.error });
@@ -271,11 +295,11 @@ function registerSocketHandlers(io, manager) {
       })
     );
 
-    socket.on('super:refresh', () => asSuper(() => {}));
+    on('super:refresh', () => asSuper(() => {}));
 
     // ================= ADMIN (host) =================
     // Login resolves the admin's room: resume the existing one, or open a new one.
-    socket.on('admin:login', ({ username, password } = {}) => {
+    on('admin:login', ({ username, password }) => {
       const ip = clientIp(socket, config.TRUST_PROXY, config.TRUST_PROXY_HOPS);
       if (loginThrottle.isBlocked(ip)) {
         logger.warn({ id: socket.id, ip }, 'admin login throttled');
@@ -291,13 +315,13 @@ function registerSocketHandlers(io, manager) {
       loginThrottle.recordSuccess(ip);
       // verify() ignores spaces around the name: keep the account's own spelling,
       // or this session would not be found when the account's sessions are ended.
-      const name = String(username).trim();
+      const name = username.trim();
       openAdminSession(socket, name, sessions.issue('admin', name));
     });
 
     // Resume an admin session from a previously issued token — no password
     // resend on reconnect.
-    socket.on('admin:resume', ({ token } = {}) => {
+    on('admin:resume', ({ token }) => {
       const s = sessions.verify(token);
       if (!s || s.role !== 'admin' || !admins.exists(s.username)) {
         if (s) sessions.revoke(token);
@@ -307,14 +331,14 @@ function registerSocketHandlers(io, manager) {
       openAdminSession(socket, s.username, token);
     });
 
-    socket.on('admin:logout', () => {
+    on('admin:logout', () => {
       if (socket.data.sessionToken) sessions.revoke(socket.data.sessionToken);
       socket.data.role = null;
       socket.data.admin = null;
       socket.data.sessionToken = null;
     });
 
-    socket.on('admin:changePassword', ({ current, next } = {}) => {
+    on('admin:changePassword', ({ current, next }) => {
       if (socket.data.role !== 'admin') return;
       const r = admins.changePassword(socket.data.admin, current, next);
       if (r.ok) {
@@ -331,28 +355,28 @@ function registerSocketHandlers(io, manager) {
     });
 
     // ---- Game controls (admin, room-owned) ----
-    socket.on('host:drawTeams', () =>
+    on('host:drawTeams', () =>
       asAdmin((e) => {
         const r = e.drawTeams();
         if (!r.ok && r.error) socket.emit('hostError', { reason: r.error });
         return r.ok;
       })
     );
-    socket.on('host:start', () =>
+    on('host:start', () =>
       asAdmin((e) => {
         const r = e.start();
         if (!r.ok && r.error) socket.emit('hostError', { reason: r.error });
         return r.ok;
       })
     );
-    socket.on('host:next', () => asAdmin((e) => e.next().ok));
-    socket.on('host:reveal', () => asAdmin((e) => e.hostReveal()));
-    socket.on('host:reset', () => asAdmin((e) => (e.resetMatch(), true)));
-    socket.on('host:resetHistory', () => asAdmin((e) => (e.resetHistory(), true)));
-    socket.on('host:setStack', ({ stackId } = {}) => asAdmin((e) => e.setStack(stackId)));
-    socket.on('host:endMatch', () => asAdmin((e) => e.endMatch().ok));
-    socket.on('host:setTimer', ({ seconds } = {}) => asAdmin((e) => e.setTimer(seconds)));
-    socket.on('host:setWinScore', ({ score } = {}) =>
+    on('host:next', () => asAdmin((e) => e.next().ok));
+    on('host:reveal', () => asAdmin((e) => e.hostReveal()));
+    on('host:reset', () => asAdmin((e) => (e.resetMatch(), true)));
+    on('host:resetHistory', () => asAdmin((e) => (e.resetHistory(), true)));
+    on('host:setStack', ({ stackId }) => asAdmin((e) => e.setStack(stackId)));
+    on('host:endMatch', () => asAdmin((e) => e.endMatch().ok));
+    on('host:setTimer', ({ seconds }) => asAdmin((e) => e.setTimer(seconds)));
+    on('host:setWinScore', ({ score }) =>
       asAdmin((e) => {
         if (e.setWinScore(score)) return true;
         socket.emit('hostError', {
@@ -362,19 +386,17 @@ function registerSocketHandlers(io, manager) {
         return false;
       })
     );
-    socket.on('host:setPickFirst', ({ on } = {}) => asAdmin((e) => e.setPickFirst(on)));
-    socket.on('host:setPickSeconds', ({ seconds } = {}) =>
-      asAdmin((e) => e.setPickSeconds(seconds))
-    );
+    on('host:setPickFirst', ({ on: wanted }) => asAdmin((e) => e.setPickFirst(wanted)));
+    on('host:setPickSeconds', ({ seconds }) => asAdmin((e) => e.setPickSeconds(seconds)));
     // The question number keeps a late click from skipping the next one.
-    socket.on('host:startDiscussion', ({ question } = {}) =>
+    on('host:startDiscussion', ({ question }) =>
       asAdmin((e) => question === e.game.questionNumber && e.startDiscussion())
     );
-    socket.on('host:setDifficulty', ({ tiers } = {}) => asAdmin((e) => e.setDifficulty(tiers)));
-    socket.on('host:rerollNames', () => asAdmin((e) => e.rerollNames()));
-    socket.on('host:setName', ({ team, name } = {}) => asAdmin((e) => e.setName(team, name)));
+    on('host:setDifficulty', ({ tiers }) => asAdmin((e) => e.setDifficulty(tiers)));
+    on('host:rerollNames', () => asAdmin((e) => e.rerollNames()));
+    on('host:setName', ({ team, name }) => asAdmin((e) => e.setName(team, name)));
 
-    socket.on('host:closeRoom', () => {
+    on('host:closeRoom', () => {
       if (socket.data.role !== 'admin' || !socket.data.code) return;
       const room = manager.get(socket.data.code);
       if (!room || room.hostAdmin !== socket.data.admin) return;
@@ -384,17 +406,13 @@ function registerSocketHandlers(io, manager) {
     });
 
     // ================= PLAYER =================
-    socket.on('player:join', ({ playerId, name, password, code } = {}) => {
+    on('player:join', ({ playerId, name, password, code }) => {
       const refused = roomPasswordRefusal(socket, password);
       if (refused) {
         socket.emit('joinError', { reason: refused });
         return;
       }
-      if (!playerId || typeof playerId !== 'string' || playerId.length > 100) {
-        socket.emit('joinError', { reason: 'Missing or invalid player id' });
-        return;
-      }
-      const c = String(code || '').trim();
+      const c = code.trim();
       const room = manager.get(c);
       if (!room) {
         badRoomCode(socket);
@@ -430,7 +448,7 @@ function registerSocketHandlers(io, manager) {
       broadcastRoom(c); // includes this socket, with its own team's view
     });
 
-    socket.on('team:vote', ({ answer, question } = {}) => {
+    on('team:vote', ({ answer, question }) => {
       if (socket.data.role !== 'player') return;
       const room = socket.data.code && manager.get(socket.data.code);
       if (room && room.engine.vote(socket.data.playerId, answer, question)) {
@@ -440,7 +458,7 @@ function registerSocketHandlers(io, manager) {
 
     // A first pick. The answer goes back to this player and to nobody else; the
     // ticker below tells the room how many have picked.
-    socket.on('player:pick', ({ answer, question } = {}) => {
+    on('player:pick', ({ answer, question }) => {
       if (socket.data.role !== 'player') return;
       const room = socket.data.code && manager.get(socket.data.code);
       const saved = !!room && room.engine.pick(socket.data.playerId, answer, question);
@@ -448,7 +466,7 @@ function registerSocketHandlers(io, manager) {
       if (saved === 'done') broadcastRoom(socket.data.code);
     });
 
-    socket.on('player:leave', () => {
+    on('player:leave', () => {
       if (socket.data.role !== 'player') return;
       const { code, playerId } = socket.data;
       detachPlayer(socket);
@@ -460,13 +478,13 @@ function registerSocketHandlers(io, manager) {
     // Joins the room's player broadcast group but never enters the game:
     // not in the roster, cannot vote, and sees the player view of the state
     // (so the correct answer stays hidden until reveal, same as players).
-    socket.on('spectator:join', ({ code, password } = {}) => {
+    on('spectator:join', ({ code, password }) => {
       const refused = roomPasswordRefusal(socket, password);
       if (refused) {
         socket.emit('spectateError', { reason: refused });
         return;
       }
-      const c = String(code || '').trim();
+      const c = code.trim();
       const room = manager.get(c);
       if (!room) {
         badRoomCode(socket);
@@ -480,12 +498,14 @@ function registerSocketHandlers(io, manager) {
       socket.emit('state', room.engine.publicState('player'));
     });
 
-    socket.on('disconnect', () => {
-      const { code, playerId } = socket.data;
-      if (!code || !playerId) return;
-      const room = manager.get(code);
-      if (room && room.engine.setConnected(playerId, false)) broadcastRoom(code);
-    });
+    socket.on('disconnect', () =>
+      guard('disconnect', () => {
+        const { code, playerId } = socket.data;
+        if (!code || !playerId) return;
+        const room = manager.get(code);
+        if (room && room.engine.setConnected(playerId, false)) broadcastRoom(code);
+      })
+    );
   });
 
   // Per-room question timer: moves on when a deadline passes, and shows new first
@@ -493,7 +513,12 @@ function registerSocketHandlers(io, manager) {
   const ticker = setInterval(() => {
     for (const { code } of manager.list()) {
       const room = manager.get(code);
-      if (room && room.engine.checkTimeout()) broadcastRoom(code);
+      if (!room || room.timerFailed) continue;
+      room.timerFailed = true; // unless it gets to the end: log an error once, not forever
+      guard('timer', () => {
+        if (room.engine.checkTimeout()) broadcastRoom(code);
+        room.timerFailed = false;
+      });
     }
   }, 500);
   if (ticker.unref) ticker.unref();

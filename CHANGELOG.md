@@ -21,6 +21,15 @@ from an older version of the technical overview.
   the picking ends, and is never logged, saved or put in the recap. In a small team, or when
   everyone picks the same, others can still work it out, and the page says so.
 
+## 1.14.4 (2026-12-23)
+
+### Changed
+
+- The server checks every message against one list of what each may contain
+  (`src/messages.js`), and refuses the rest.
+- An error while handling a message or a timer stays with that message or game, and is logged.
+- A web address that can't be read gets a short, plain answer.
+
 ## 1.14.3 (2026-12-23)
 
 ### Added

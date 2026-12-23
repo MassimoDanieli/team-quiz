@@ -58,7 +58,9 @@ class GameEngine {
         A: { id: 'A', name: n1, score: 0 },
         B: { id: 'B', name: n2, score: 0 }
       },
-      players: players || {}, // playerId -> { id, name, team, connected }
+      // playerId -> { id, name, team, connected }. Without a prototype, so that an id
+      // such as "constructor" is a player like any other.
+      players: Object.assign(Object.create(null), players),
       current: null,
       votes: { A: null, B: null },
       lastReveal: null,
@@ -391,9 +393,8 @@ class GameEngine {
 
   // Per-question timer in seconds; 0 disables. Applies from the next question.
   setTimer(seconds) {
-    const n = Number(seconds);
-    if (!Number.isInteger(n) || n < 0 || n > 600) return false;
-    this.timerSeconds = n;
+    if (!Number.isInteger(seconds) || seconds < 0 || seconds > 600) return false;
+    this.timerSeconds = seconds;
     return true;
   }
 
@@ -472,7 +473,7 @@ class GameEngine {
 
   // Allowed in any phase; mid-game it takes effect from the next question.
   setStack(id) {
-    if (!this.sets[id]) return false;
+    if (typeof id !== 'string' || !Object.hasOwn(this.sets, id)) return false;
     this.game.stackId = id;
     return true;
   }
