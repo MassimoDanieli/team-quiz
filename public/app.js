@@ -10,6 +10,12 @@ function uuid() {
   return 'p-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
 }
 let playerId = sessionStorage.getItem('quizPlayerId');
+// While a page reloads, its old copy can still run for a moment. Only the newest copy
+// in a tab may erase the place kept there.
+const pageId = uuid();
+const takeTab = () => sessionStorage.setItem('quizPage', pageId);
+takeTab();
+window.addEventListener('pageshow', (e) => e.persisted && takeTab());
 // Older versions kept these for good.
 localStorage.removeItem('quizPlayerId');
 localStorage.removeItem('quizRoomCode');
@@ -154,6 +160,7 @@ function forgetPlace() {
   $('pwInput').value = '';
   $('codeInput').value = myCode;
   show('inviteNote', false);
+  if (sessionStorage.getItem('quizPage') !== pageId) return;
   sessionStorage.removeItem('quizPlayerId');
   sessionStorage.removeItem('quizRoomCode');
 }
@@ -314,6 +321,7 @@ socket.on('joined', ({ publicId, name, code } = {}) => {
   if (name) myName = name;
   placeCode = code || myCode;
   myCode = placeCode;
+  sessionStorage.setItem('quizPlayerId', playerId);
   sessionStorage.setItem('quizRoomCode', placeCode);
   setText('barCode', placeCode);
   showGame(true);

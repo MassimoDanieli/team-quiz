@@ -83,6 +83,7 @@ Node's built-in runner (`node --test`) covers, among others:
 - **`test/signature.test.js`** — the signature moves nothing, makes no page longer and never shows during a question.
 - **`test/page-weight.test.js`** — the connection library is the small one, and nginx compresses styles and scripts.
 - **`test/bad-input.test.js`** — every event and web address with values no page would send, and random ones while a match is played: they are refused, and the match goes on.
+- **`test/same-tab.test.js`** — in Chrome: while a page reloads, its old copy doesn't erase the player's place.
 - **`test/rooms.test.js`** — the `RoomManager`: unique codes, per-room isolation, capacity, idle sweep, and per-admin lookup.
 - **`test/admins.test.js`** — the admin store: validation, scrypt hashing (no plaintext on disk), verify/reset/change/remove, and super-admin verification.
 - **`test/game.test.js`** — the real server over live sockets: game logic end-to-end, admin + super-admin authentication, room isolation, input sanitisation and `/healthz`.
