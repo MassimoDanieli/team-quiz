@@ -114,7 +114,7 @@ describe('first picks, played', { skip }, () => {
   test('by keyboard, with a refresh in every step', async () => {
     const { others, rivals, mine } = await game(8, 5);
     const { correct } = state.current;
-    assert.match(await said(), /(^|\. )Question 1\. .* Pick your own answer first\.$/);
+    assert.match(await said(), /(^|\. |\| )Question 1\. .* Pick your own answer first\.$/);
     assert.strictEqual(await text('lockBtn'), 'Pick an answer');
     assert.match(await text('actHint'), /^Pick on your own first\. Your team sees how many/);
 
