@@ -6,15 +6,11 @@
 
 const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert');
-const { spawn } = require('node:child_process');
-const crypto = require('node:crypto');
 const fs = require('node:fs');
-const net = require('node:net');
-const os = require('node:os');
 const path = require('node:path');
 const { io } = require('socket.io-client');
+const { ROOT, skip, until, start } = require('./helpers/chrome');
 
-const ROOT = path.join(__dirname, '..');
 const PUBLIC = path.join(ROOT, 'public');
 const PAGES = ['index', 'host', 'guide', 'tech', 'admin'];
 const WIDTHS = [1440, 1280, 600, 390, 320];
@@ -52,34 +48,6 @@ describe('top bar, source', () => {
   });
 });
 
-const chrome = [
-  process.env.CHROME_PATH,
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  '/usr/bin/google-chrome',
-  '/usr/bin/google-chrome-stable',
-  '/usr/bin/chromium'
-].find((p) => p && fs.existsSync(p));
-const skip = chrome && globalThis.WebSocket ? false : 'needs Chrome and Node 22 or newer';
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function until(fn, what, ms = 15000) {
-  const end = Date.now() + ms;
-  while (Date.now() < end) {
-    const value = await Promise.resolve(fn()).catch(() => null);
-    if (value) return value;
-    await sleep(30);
-  }
-  assert.fail('timed out: ' + what);
-}
-const STARTUP = 60000; // a busy CI machine can take long to start Chrome
-const freePort = () =>
-  new Promise((resolve) => {
-    const s = net.createServer().listen(0, () => {
-      const { port } = s.address();
-      s.close(() => resolve(port));
-    });
-  });
-
 // Runs in the page.
 /* global document, getComputedStyle, innerWidth */
 function measure() {
@@ -114,25 +82,8 @@ function measure() {
 }
 
 describe('top bar, in Chrome', { skip }, () => {
-  let dir, server, browser, ws, url, host;
-  let next = 0;
-  const waiting = new Map();
+  let browser, send, run, url, host;
 
-  const send = (method, params = {}) =>
-    new Promise((resolve, reject) => {
-      const id = ++next;
-      waiting.set(id, (m) => (m.error ? reject(new Error(m.error.message)) : resolve(m.result)));
-      ws.send(JSON.stringify({ id, method, params }));
-    });
-  async function run(expression) {
-    const r = await send('Runtime.evaluate', {
-      expression,
-      returnByValue: true,
-      awaitPromise: true
-    });
-    if (r.exceptionDetails) throw new Error(expression + ': ' + r.exceptionDetails.text);
-    return r.result.value;
-  }
   const shown = (id) => run(`!!document.getElementById('${id}').getClientRects().length`);
   async function open(page) {
     await run('window.leaving = true');
@@ -164,75 +115,14 @@ describe('top bar, in Chrome', { skip }, () => {
   }
 
   before(async () => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tq-top-bar-'));
-    const salt = crypto.randomBytes(16).toString('hex');
-    const hash = crypto.scryptSync('hostpass1', salt, 64).toString('hex');
-    fs.writeFileSync(
-      path.join(dir, 'admins.json'),
-      JSON.stringify([{ username: 'host', salt, hash, createdAt: '', createdBy: 'test' }])
-    );
-    const [port, debugPort] = [await freePort(), await freePort()];
-    url = 'http://localhost:' + port;
-    server = spawn(process.execPath, ['server.js'], {
-      cwd: ROOT,
-      stdio: 'ignore',
-      env: {
-        ...process.env,
-        PORT: port,
-        REDIS_URL: '',
-        SHARED_PASSWORD: '',
-        SUPER_ADMIN_USER: 'root',
-        SUPER_ADMIN_PASSWORD: 'rootpass1',
-        DATA_FILE: path.join(dir, 'state.json'),
-        ADMINS_FILE: path.join(dir, 'admins.json'),
-        LOG_LEVEL: 'error'
-      }
-    });
-    browser = spawn(
-      chrome,
-      [
-        '--headless=new',
-        '--remote-debugging-port=' + debugPort,
-        '--user-data-dir=' + path.join(dir, 'chrome'),
-        '--no-first-run',
-        ...(process.env.CI ? ['--no-sandbox'] : []),
-        'about:blank'
-      ],
-      { stdio: 'ignore' }
-    );
-    await until(() => fetch(url + '/healthz').then((r) => r.ok), 'the server', STARTUP);
-    const tab = await until(
-      () =>
-        fetch(`http://localhost:${debugPort}/json`)
-          .then((r) => r.json())
-          .then((l) => l.find((t) => t.type === 'page')),
-      'Chrome',
-      STARTUP
-    );
-    ws = new globalThis.WebSocket(tab.webSocketDebuggerUrl);
-    await new Promise((resolve, reject) => {
-      ws.onopen = resolve;
-      ws.onerror = reject;
-    });
-    ws.onmessage = ({ data }) => {
-      const m = JSON.parse(data);
-      if (waiting.has(m.id)) waiting.get(m.id)(m);
-      waiting.delete(m.id);
-    };
-    await send('Page.enable');
+    browser = await start();
+    ({ send, run, url } = browser);
     await resize(1280);
   });
 
   after(async () => {
     if (host) host.close();
-    if (ws) ws.close();
-    for (const p of [browser, server].filter(Boolean)) {
-      if (p.exitCode !== null || p.signalCode) continue;
-      const gone = new Promise((r) => p.once('exit', r));
-      p.kill();
-      await gone;
-    }
-    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    if (browser) await browser.stop();
   });
 
   test('measure every page, signed out, signed in and in a game', async () => {

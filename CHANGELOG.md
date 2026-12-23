@@ -3,6 +3,13 @@
 Newest first. Dates are from git. Versions before 1.5.0 are not in git: those entries come
 from an older version of the technical overview.
 
+## Unreleased
+
+### Fixed
+
+- Pressing Join before the page was ready reloaded it and lost the code and the name. The
+  button now says "Connecting…" and the player joins as soon as there is a connection.
+
 ## 1.14.0 (2026-12-23)
 
 ### Added
