@@ -8,6 +8,8 @@ from an older version of the technical overview.
 ### Added
 
 - An automated check that draws all 664 questions on the player page at five window sizes.
+- On small phones, where a long question may not fit, a "More answers below" button shows
+  while the lock bar hides an answer. It goes away once the player has scrolled down.
 
 ### Changed
 

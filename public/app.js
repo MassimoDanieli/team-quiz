@@ -507,7 +507,11 @@ for (let pct = 95; pct >= 35; pct -= 5) FITS.push([0.4, pct / 100]);
 let fitStep = 0;
 
 function fitQuestion(s, team, open, fresh) {
-  if (fresh) fitStep = 0;
+  if (fresh) {
+    fitStep = 0;
+    moreSeen = false;
+  }
+  plainBar();
   const panel = $('qpanel');
   const act = $('actRow');
   const fits = () => {
@@ -557,11 +561,67 @@ addEventListener('resize', () => {
 });
 document.fonts.ready.then(() => refit(true));
 
+// ---- More answers below ---- a cue in the lock bar while it hides an answer,
+// gone for good once the player has scrolled to the last one.
+let moreSeen = false;
+let hiddenAnswers = [];
+
+// The bar as it is without the cue. The cue stays in the page, to keep its focus.
+function plainBar() {
+  $('actRow').removeAttribute('data-more');
+  $('moreBtn').style.position = 'absolute';
+}
+const answerEnd = (el) =>
+  Math.max(...[...el.children].map((part) => part.getBoundingClientRect().bottom));
+
+function updateMore() {
+  if (!$('actRow').getClientRects().length) return;
+  plainBar();
+  const top = $('actRow').getBoundingClientRect().top;
+  const before = hiddenAnswers;
+  hiddenAnswers = [...document.querySelectorAll('#qoptions .answer')].filter(
+    (el) => answerEnd(el) > top + 1
+  );
+  if (!hiddenAnswers.length && scrollY > 0) moreSeen = true;
+  const on = hiddenAnswers.length > 0 && !moreSeen;
+  const hadFocus = document.activeElement === $('moreBtn');
+  show('moreBtn', on);
+  $('moreBtn').style.position = '';
+  // The time left and "Locked in" stay readable next to the cue.
+  const beside = !$('warn').hidden || $('lockBtn').hidden;
+  if (on) $('actRow').setAttribute('data-more', beside ? 'beside' : 'instead');
+  else if (hadFocus) focusAnswer(before.find((el) => el.isConnected));
+}
+
+function focusAnswer(el) {
+  const target = (el && el.querySelector('input')) || el || $('qtext');
+  if (target === el) el.tabIndex = -1; // locked answers have nothing to focus
+  target.focus({ preventScroll: true });
+}
+
+$('moreBtn').onclick = () => {
+  const [first] = hiddenAnswers;
+  if (!first) return;
+  plainBar();
+  const last = hiddenAnswers[hiddenAnswers.length - 1].getBoundingClientRect().bottom;
+  const need = last + 8 - $('actRow').getBoundingClientRect().top;
+  // Never past the first hidden answer; if more is left, the cue stays.
+  scrollBy(0, Math.ceil(Math.min(need, first.getBoundingClientRect().top - 8)));
+  focusAnswer(first);
+  updateMore();
+};
+addEventListener('scroll', updateMore, { passive: true });
+
 const HINT_PICKED =
   'Only you can see your pick. Has everyone had a say? Once locked, it can’t be changed.';
 const WARN_PICKED = 'Your pick only counts once it’s locked in.';
 
 function renderAction(s, team, open) {
+  drawAction(s, team, open);
+  updateMore();
+}
+
+function drawAction(s, team, open) {
   const ready = open && picked !== null && !lockSent && socket.connected;
   $('lockBtn').setAttribute('aria-disabled', String(!ready));
   setText(

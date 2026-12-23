@@ -150,6 +150,9 @@ Circles carry identity: team sets, answer letters and lobby names. Blocks have g
 ### Buttons
 Solid ink with white text. Unavailable buttons lose their fill and get a dashed outline, and stay focusable.
 
+### More answers below
+A small white button with a down arrow, inside the lock bar, shown only while the bar hides part of an answer (small phones, mostly held sideways). It takes the place of the hint, so the bar doesn't grow and nothing moves. Pressing it scrolls down and puts the focus on the first hidden answer, without selecting it. Once the player has scrolled to the last answer it stays away until the next question.
+
 ### Time warning
 For the last 10 seconds, only while the team hasn't locked: a white box with a 4px ink outline, a clock and the seconds left, next to the lock button. It comes with one soft note that follows the sound setting. It never flashes.
 

@@ -34,6 +34,7 @@
       <symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 7v5l3 2M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18z" /></symbol>
       <symbol id="i-lock" viewBox="0 0 24 24"><path d="M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z" /></symbol>
       <symbol id="i-tick" viewBox="0 0 24 24"><path d="M4 13l5 5L20 6" /></symbol>
+      <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v15M5 12l7 7l7-7" /></symbol>
       <symbol id="i-sound-on" viewBox="0 0 24 24"><path d="M4 9.5v5h4l5 4v-13l-5 4zM16.5 9a4.5 4.5 0 0 1 0 6M19 6a9 9 0 0 1 0 12" /></symbol>
       <symbol id="i-sound-off" viewBox="0 0 24 24"><path d="M4 9.5v5h4l5 4v-13l-5 4zM16.5 9.5l5 5M21.5 9.5l-5 5" /></symbol>
       <symbol id="i-cross" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19" /></symbol>
@@ -119,11 +120,15 @@
           <button type="button" class="primary" id="lockBtn">Lock in</button>
           <!-- Second copy of the clock, for layouts where the team column sits below. -->
           <span class="act-time" id="actTime" aria-hidden="true" hidden></span>
-          <p id="actHint"></p>
-          <p class="warn" id="warn" hidden>
-            <svg class="icon" aria-hidden="true"><use href="#i-clock" /></svg>
-            <span><b id="warnTime"></b> <span id="warnText"></span></span>
-          </p>
+          <div class="act-note">
+            <p id="actHint"></p>
+            <p class="warn" id="warn" hidden>
+              <svg class="icon" aria-hidden="true"><use href="#i-clock" /></svg>
+              <span><b id="warnTime"></b> <span id="warnText"></span></span>
+            </p>
+            <!-- Only while this bar hides an answer. It takes the hint's place, so the bar doesn't grow. -->
+            <button type="button" class="more" id="moreBtn" hidden>More answers below <svg class="icon" aria-hidden="true"><use href="#i-down" /></svg></button>
+          </div>
         </div>
         <div class="result" id="result" hidden>
           <p class="verdict" id="verdict"></p>

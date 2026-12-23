@@ -71,6 +71,7 @@ Node's built-in runner (`node --test`) covers, among others:
 - **`test/engine.test.js`** — the `GameEngine` in isolation with an in-memory store: scoring, the win/tie rule, no-repeat + reset, vote locking, timer, difficulty tiers, and answer hiding. Fast, no sockets.
 - **`test/top-bar.test.js`** — measures the top bar on every page in a real Chrome: nothing in it may move between pages, on signing in, or in a game. Skipped where Chrome isn't installed.
 - **`test/fit.test.js`** — draws every question of every set on the player page in a real Chrome, at five window sizes: question, answers, clock and lock button must be on screen together, with answers at 16px or more. Skipped where Chrome isn't installed.
+- **`test/more-answers.test.js`** — the same on small phones, where a question may not fit: whenever the lock bar hides an answer, the "More answers below" cue must show, cover nothing, go after scrolling, and work with a keyboard and a screen reader.
 - **`test/rooms.test.js`** — the `RoomManager`: unique codes, per-room isolation, capacity, idle sweep, and per-admin lookup.
 - **`test/admins.test.js`** — the admin store: validation, scrypt hashing (no plaintext on disk), verify/reset/change/remove, and super-admin verification.
 - **`test/game.test.js`** — the real server over live sockets: game logic end-to-end, admin + super-admin authentication, room isolation, input sanitisation and `/healthz`.

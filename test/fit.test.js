@@ -5,9 +5,8 @@
 
 const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert');
-const fs = require('node:fs');
-const path = require('node:path');
-const { ROOT, skip, until, start } = require('./helpers/chrome');
+const { skip, start } = require('./helpers/chrome');
+const { sets, total, drawQuestion, openAt } = require('./helpers/questions');
 
 const SIZES = [
   [1280, 720],
@@ -16,18 +15,11 @@ const SIZES = [
   [960, 720], // next to a video call
   [390, 844]
 ];
-const dir = path.join(ROOT, 'questions');
-const sets = fs
-  .readdirSync(dir)
-  .filter((f) => f.endsWith('.json'))
-  .map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')))
-  .map(({ id, questions }) => ({ id, questions }));
-const total = sets.reduce((n, s) => n + s.questions.length, 0);
 
-// Runs in the page, with the functions of app.js.
-/* global document, getComputedStyle, innerHeight, scrollY, scrollTo, render, showGame */
+// Runs in the page.
 /* eslint no-unused-vars: off */
 /* global myPublicId:writable, joined:writable */
+/* global document, getComputedStyle, innerHeight, scrollY, scrollTo, showGame */
 function checkAll(sets) {
   joined = true;
   myPublicId = 'me';
@@ -39,31 +31,9 @@ function checkAll(sets) {
   for (const set of sets) {
     for (const q of set.questions) {
       count++;
-      const draw = (seconds, locked) =>
-        render({
-          phase: 'question',
-          teams: { A: { name: 'W'.repeat(24), score: 10 }, B: { name: 'M'.repeat(24), score: 10 } },
-          players: [
-            { id: 'me', name: 'Giulia', team: 'A' },
-            { id: 'x', name: 'Tom', team: 'B' }
-          ],
-          votes: { A: locked, B: false },
-          ownVote: locked ? 3 : null,
-          winner: null,
-          questionNumber: count,
-          winScore: 10,
-          stackId: set.id,
-          stacks: [],
-          deadline: Date.now() + seconds * 1000,
-          timerSeconds: 60,
-          current: {
-            topic: q.topic,
-            difficulty: q.difficulty,
-            text: q.text,
-            options: q.options
-          }
-        });
+      const draw = (seconds, locked) => drawQuestion(set, q, count, seconds, locked);
       const look = (state) => {
+        document.getAnimations().forEach((a) => a.finish()); // the warning slides in
         const seen = (el) => el.getClientRects().length > 0;
         const box = (el) => el.getBoundingClientRect();
         const inside = (el) => box(el).top >= 0 && box(el).bottom <= innerHeight;
@@ -110,18 +80,11 @@ describe('every question fits without scrolling', { skip }, () => {
 
   for (const [width, height] of SIZES) {
     test(`${width}x${height}`, async (t) => {
-      const { send, run, url } = browser;
-      await send('Emulation.setDeviceMetricsOverride', {
-        width,
-        height,
-        deviceScaleFactor: 1,
-        mobile: false
-      });
-      await run('window.leaving = true');
-      await send('Page.navigate', { url });
-      await until(() => run(`!window.leaving && document.readyState === 'complete'`), 'the page');
-      await run('document.fonts.ready.then(() => true)');
-      const { count, smallest, problems } = await run(`(${checkAll})(${JSON.stringify(sets)})`);
+      const { run } = browser;
+      await openAt(browser, width, height);
+      const { count, smallest, problems } = await run(
+        `${drawQuestion};(${checkAll})(${JSON.stringify(sets)})`
+      );
       t.diagnostic(`${count} questions, smallest answer text ${smallest}px`);
       assert.strictEqual(count, total);
       assert.ok(smallest >= 16, `answers are at least 16px, not ${smallest}px`);
