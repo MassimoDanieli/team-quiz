@@ -102,9 +102,7 @@ function sendJoin() {
 function setJoining(on) {
   if (joining === on) return;
   joining = on;
-  setText('joinBtn', on ? 'Connecting…' : 'Join');
-  if (on) $('joinBtn').setAttribute('aria-disabled', 'true');
-  else $('joinBtn').removeAttribute('aria-disabled');
+  showConnecting('joinBtn', on);
   if (on) announce('Connecting…');
 }
 
@@ -643,7 +641,6 @@ function tick() {
 // ---- Ready ---- Join may have been pressed while this script was loading.
 window.earlyJoin.appReady = true;
 if (window.earlyJoin.tapped) {
-  setText('joinBtn', 'Join');
-  $('joinBtn').removeAttribute('aria-disabled');
+  showConnecting('joinBtn', false);
   $('joinForm').requestSubmit();
 }

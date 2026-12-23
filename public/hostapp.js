@@ -2,6 +2,7 @@
 const socket = io();
 
 let hostToken = sessionStorage.getItem('quizHostToken') || '';
+let signIn = null; // sent, or waiting for a connection, and not answered yet
 let prev = null; // last state, to work out what changed
 let phaseAt = 0; // when the phase last changed
 let pwPending = false;
@@ -24,8 +25,21 @@ socket.on('connect', () => {
     show('conn', false);
     announce('Connected again.');
   }
-  if (hostToken) socket.emit('admin:resume', { token: hostToken });
+  if (signIn) {
+    setText('hostLoginError', ''); // it may say that the server can't be reached
+    socket.emit('admin:login', signIn);
+  } else if (hostToken) socket.emit('admin:resume', { token: hostToken });
 });
+
+socket.on('connect_error', () => {
+  if (signIn) setText('hostLoginError', 'Can’t reach the server yet. Still trying…');
+});
+
+// Holds a sign-in until the server has answered it.
+function setSignIn(details) {
+  signIn = details;
+  showConnecting('hostLoginBtn', !!details);
+}
 
 socket.on('disconnect', () => {
   if ($('hostApp').hidden) return;
@@ -34,6 +48,7 @@ socket.on('disconnect', () => {
 });
 
 socket.on('adminAuthOk', ({ code, token } = {}) => {
+  setSignIn(null);
   if (token) {
     hostToken = token;
     sessionStorage.setItem('quizHostToken', token);
@@ -58,6 +73,7 @@ function forgetSession() {
 socket.on('roomClosed', () => location.reload());
 
 socket.on('adminAuthError', ({ reason }) => {
+  setSignIn(null);
   forgetSession();
   prev = null;
   show('hostApp', false);
@@ -69,6 +85,7 @@ socket.on('adminAuthError', ({ reason }) => {
 
 $('loginForm').onsubmit = (e) => {
   e.preventDefault();
+  if (signIn) return;
   const username = $('hostUser').value.trim();
   const password = $('hostPw').value;
   if (!username || !password) {
@@ -77,7 +94,10 @@ $('loginForm').onsubmit = (e) => {
     return;
   }
   setText('hostLoginError', '');
-  socket.emit('admin:login', { username, password });
+  setSignIn({ username, password });
+  announce('Connecting…');
+  // Without a connection yet, the 'connect' handler sends it.
+  if (socket.connected) socket.emit('admin:login', signIn);
 };
 
 $('signOutBtn').onclick = () => {

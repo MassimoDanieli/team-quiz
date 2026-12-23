@@ -11,6 +11,7 @@
   <link rel="preload" href="/fonts/andika-700-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="/play.css" />
   <link rel="stylesheet" href="/host.css" />
+  <script src="/early.js"></script>
 </head>
 <body class="host">
   <!-- Shared shapes. Not display:none: patterns inside hidden elements do not paint. -->
@@ -58,7 +59,7 @@
   <main class="join" id="hostLogin" hidden>
     <div>
       <h1>Host control</h1>
-      <form id="loginForm" novalidate>
+      <form method="post" id="loginForm" novalidate>
         <h2>Host sign-in</h2>
         <label for="hostUser">Username</label>
         <input id="hostUser" autocomplete="username" aria-describedby="hostLoginError" />
@@ -155,13 +156,13 @@
 
       <section class="block" aria-labelledby="rulesTitle">
         <h2 id="rulesTitle">Match settings</h2>
-        <form class="field" id="winForm" novalidate>
+        <form method="post" class="field" id="winForm" novalidate>
           <label for="winInput">Points to win (1–20)</label>
           <input id="winInput" type="number" min="1" max="20" step="1" aria-describedby="winNote" />
           <button type="submit" class="small-btn" id="winBtn">Set target</button>
           <p class="hint" id="winNote"></p>
         </form>
-        <form class="field" id="timerForm" novalidate>
+        <form method="post" class="field" id="timerForm" novalidate>
           <label for="timerInput">Seconds per question (0–600, 0 = off)</label>
           <input id="timerInput" type="number" min="0" max="600" step="5" aria-describedby="timerNote" />
           <button type="submit" class="small-btn" id="timerBtn">Set timer</button>
@@ -171,7 +172,7 @@
 
       <section class="block" aria-labelledby="namesTitle">
         <h2 id="namesTitle">Team names</h2>
-        <form id="namesForm" novalidate>
+        <form method="post" id="namesForm" novalidate>
           <div class="pair">
             <div><label for="inA">Team A</label><input id="inA" maxlength="24" autocomplete="off" /></div>
             <div><label for="inB">Team B</label><input id="inB" maxlength="24" autocomplete="off" /></div>
@@ -185,7 +186,7 @@
 
       <details class="block" id="pwPanel">
         <summary>Change host password</summary>
-        <form id="pwForm" novalidate>
+        <form method="post" id="pwForm" novalidate>
           <label for="pwCurrent">Current password</label>
           <input id="pwCurrent" type="password" autocomplete="current-password" aria-describedby="pwMsg" />
           <label for="pwNext">New password (min 8 characters)</label>

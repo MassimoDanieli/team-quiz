@@ -5,6 +5,7 @@ const socket = io();
 const KEYS = ['A', 'B', 'C', 'D'];
 
 let showing = false;
+let joining = false; // asked for a game and not answered yet
 let myCode = '';
 let prev = null; // last rendered state, to work out what changed
 let page = 0; // after the match: 0 = final result, n = nth question played
@@ -30,7 +31,7 @@ $('soundToggle').onclick = () => {
 // ---- Joining ---- ?room=1234 (the host's "Big screen" link) shows it at once.
 const roomParam = new URLSearchParams(location.search).get('room');
 const urlCode = /^\d{4}$/.test(roomParam || '') ? roomParam : '';
-$('codeInput').value = urlCode;
+$('codeInput').value ||= urlCode; // keep what was typed while this was loading
 
 fetch('/config')
   .then((r) => r.json())
@@ -46,7 +47,13 @@ function joinError(msg) {
   $('pwInput').setAttribute('aria-invalid', String(/password/i.test(msg)));
 }
 
+function setJoining(on) {
+  joining = on;
+  showConnecting('joinBtn', on);
+}
+
 function doJoin() {
+  if (joining) return;
   const code = $('codeInput').value.trim();
   if (!/^\d{4}$/.test(code)) {
     joinError('Enter the 4-digit game code.');
@@ -55,14 +62,22 @@ function doJoin() {
   }
   joinError('');
   myCode = code;
-  socket.emit('spectator:join', { code, password: $('pwInput').value });
+  setJoining(true);
+  announce('Connecting…');
+  // Without a connection yet, the 'connect' handler sends it.
+  if (socket.connected) sendJoin();
 }
 $('joinForm').onsubmit = (e) => {
   e.preventDefault();
   doJoin();
 };
 
+function sendJoin() {
+  socket.emit('spectator:join', { code: myCode, password: $('pwInput').value });
+}
+
 function showDisplay(on) {
+  setJoining(false);
   showing = on;
   show('displayScreen', on);
   show('barGame', on);
@@ -75,10 +90,13 @@ function showDisplay(on) {
 }
 
 socket.on('connect', () => {
+  if (joining) joinError(''); // it may say that the game can't be reached
   // Rejoin silently after a reconnect (server restart, network blip).
-  if (showing && myCode) {
-    socket.emit('spectator:join', { code: myCode, password: $('pwInput').value });
-  }
+  if ((showing || joining) && myCode) sendJoin();
+});
+
+socket.on('connect_error', () => {
+  if (joining) setText('joinError', 'Can’t reach the game yet. Still trying…');
 });
 
 socket.on('disconnect', () => {
@@ -338,4 +356,11 @@ function tick() {
   const left = Math.max(0, Math.ceil((cdDeadline - Date.now()) / 1000));
   setText('countdown', Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'));
   $('timeLabel').classList.toggle('soon', left <= 10);
+}
+
+// ---- Ready ---- Show may have been pressed while this script was loading.
+window.earlyJoin.appReady = true;
+if (window.earlyJoin.tapped) {
+  showConnecting('joinBtn', false);
+  doJoin();
 }

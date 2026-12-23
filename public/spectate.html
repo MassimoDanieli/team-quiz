@@ -11,6 +11,7 @@
   <link rel="preload" href="/fonts/andika-700-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="/play.css" />
   <link rel="stylesheet" href="/spectate.css" />
+  <script src="/early.js"></script>
 </head>
 <body class="big">
   <!-- Shared shapes. Not display:none: patterns inside hidden elements do not paint. -->
@@ -56,7 +57,7 @@
     <div>
       <h1>Big screen</h1>
       <p class="lead">Read-only view for a projector or shared display</p>
-      <form id="joinForm" novalidate>
+      <form method="post" id="joinForm" novalidate>
         <h2>Show a game</h2>
         <label for="codeInput">Game code</label>
         <input id="codeInput" inputmode="numeric" autocomplete="off" maxlength="4" aria-describedby="codeHint joinError" />
