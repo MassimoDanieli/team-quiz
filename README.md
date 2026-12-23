@@ -101,7 +101,7 @@ npm run validate      # check every question set (schema + answer-bias guards)
 npm run format:check  # Prettier (check only)
 ```
 
-CI runs lint, format check and tests on every push/PR (`.github/workflows/ci.yml`). The test files are dealt out over four parallel jobs, new files included. There, a missing Chrome is an error, not a skip.
+CI runs lint, format check and tests on every push/PR (`.github/workflows/ci.yml`). The test files are dealt out over six parallel jobs, new files included. There, a missing Chrome is an error, not a skip.
 
 ## Project structure
 
