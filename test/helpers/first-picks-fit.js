@@ -12,6 +12,7 @@ const { pickState } = require('./first-picks');
 /* eslint no-unused-vars: off */
 /* global document, getComputedStyle, innerHeight, innerWidth, scrollY, render, gameState */
 /* global pickState, $, joined:writable, myPublicId:writable, showGame */
+/* global fitStep, FITS, savedPick:writable, renderAction, prev */
 function seen(el) {
   return !!el && el.getClientRects().length > 0;
 }
@@ -90,6 +91,89 @@ function checkQuestions(sets) {
     }
   return r;
 }
+// The size is chosen when a step starts, for everything its bar will say. So the cue
+// for hidden answers, which takes the place of the notes, may show only when even the
+// smallest size is too big.
+function checkBar(sets) {
+  joined = true;
+  myPublicId = 'me';
+  showGame(true);
+  const problems = [];
+  const r = { count: 0, cues: 0, problems };
+  let n = 0;
+  for (const set of sets)
+    for (const q of set.questions) {
+      r.count++;
+      const wrong = [];
+      const choose = (i) => document.querySelectorAll('.answer input')[i].click();
+      const look = (what, button, note) => {
+        const cue = seen($('moreBtn'));
+        const smaller = fitStep < FITS.length - 1; // sizes left to try
+        if (cue) r.cues++;
+        if (cue && smaller) wrong.push(what + ': "More answers below"');
+        else if (smaller && !bar().fits) wrong.push(what + ': does not fit');
+        if (button && !$('lockBtn').textContent.startsWith(button)) wrong.push(what + ': button');
+        if (!cue && note && !(seen($('warnText')) && $('warnText').textContent.includes(note)))
+          wrong.push(what + ': no note');
+      };
+      const size = 2 + (r.count % 4);
+      const small = size < 4 ? 'With only ' + size : '';
+      const teams = {
+        A: { name: 'W'.repeat(24), score: 10 },
+        B: { name: 'M'.repeat(24), score: 10 }
+      };
+      const off = (seconds, more = {}) =>
+        render(
+          gameState('question', set, q, n, {
+            teams,
+            deadline: Date.now() + seconds * 1000,
+            ...more
+          })
+        );
+      n++;
+      off(45);
+      look('off', 'Pick an answer');
+      off(9);
+      look('off, last seconds', 'Pick an answer', 'Agree on an answer');
+      choose(3);
+      look('off, last seconds, chosen', 'Lock in D', 'only counts once');
+      off(9, { votes: { A: true, B: false }, ownVote: 3 });
+      look('off, locked');
+
+      for (const lost of [true, false]) {
+        n++;
+        render(pickState('think', set, q, n, { size }));
+        if (lost) {
+          look('think', 'Pick an answer');
+          render(pickState('think', set, q, n, { size, seconds: 9 }));
+          look('think, last seconds', 'Pick an answer', small || 'save it');
+          choose(0);
+          look('think, last seconds, chosen', 'Save my pick', small || 'only counts once');
+          savedPick = 0; // as after the server's answer
+          renderAction(prev, 'A', true);
+          look('think, saved', 'Pick saved');
+          choose(2);
+          look('think, last seconds, changed', 'Change my pick', small || 'only counts once');
+        }
+        const state = lost ? 'not saved in time' : 'talking';
+        const counts = { total: 4, by: [2, 1, 1, 0] };
+        render(pickState('discuss', set, q, n, { counts }));
+        look(state, 'Choose the team');
+        render(pickState('discuss', set, q, n, { counts, seconds: 9 }));
+        look(
+          state + ', last seconds',
+          'Choose the team',
+          lost ? 'Your last pick wasn’t saved.' : 'Agree on an answer'
+        );
+        choose(3);
+        look(state + ', last seconds, chosen', 'Lock in D', 'only counts once');
+        render(pickState('discuss', set, q, n, { counts, seconds: 9, locked: true }));
+        look(state + ', locked');
+      }
+      if (wrong.length) problems.push(`${set.id} ${q.id}: ${wrong.join(', ')}`);
+    }
+  return r;
+}
 function checkReveals(sets) {
   joined = true;
   myPublicId = 'me';
@@ -146,7 +230,9 @@ function checkReveals(sets) {
       }
   return r;
 }
-const PAGE_CODE = [gameState, pickState, seen, bar, checkQuestions, checkReveals].join(';\n');
+const PAGE_CODE = [gameState, pickState, seen, bar, checkQuestions, checkBar, checkReveals].join(
+  ';\n'
+);
 
 // Each size: width, height, whether everything has to fit, and how many reveals may
 // need the "Explanation below" cue where they don't need it without first picks.
@@ -167,6 +253,15 @@ function fitTests(SIZES) {
         assert.strictEqual(r.counts, width >= 1100 ? total : 0, 'counts beside the answers');
         assert.ok(!r.problems.length, `${r.problems.length}: ${r.problems.slice(0, 4).join('\n')}`);
         if (all) assert.strictEqual(r.unfit, 0);
+      });
+
+      test(`${width}x${height}: every text of the lock bar`, async (t) => {
+        await openAt(browser, width, height);
+        const r = await browser.run(`${PAGE_CODE}; checkBar(${JSON.stringify(sets)})`);
+        t.diagnostic(`"More answers below" in ${r.cues} states`);
+        assert.strictEqual(r.count, total);
+        assert.ok(!r.problems.length, `${r.problems.length}: ${r.problems.slice(0, 4).join('\n')}`);
+        if (all) assert.strictEqual(r.cues, 0);
       });
 
       test(`${width}x${height}: the reveal, with its line`, async (t) => {

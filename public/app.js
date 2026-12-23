@@ -887,31 +887,32 @@ function fitQuestion(s, team, open, fresh) {
     const gap = parseFloat(getComputedStyle(act).marginTop);
     return end + gap + act.offsetHeight <= document.documentElement.clientHeight;
   };
-  // The lock bar grows during a question: try its tallest contents too.
+  // The lock bar grows during a question: try all it may say, each text beside the
+  // button it is shown with, because a wider button leaves the text less room.
   const thinking = s.step === 'think';
-  const picks = () => {
-    setText('lockBtn', thinking ? 'Change my pick to D' : 'Lock in D for the team');
-    setText('actHint', thinking ? thinkHint(s, team) : HINT_PICKED);
+  const hint = (button, text) => () => {
+    setText('lockBtn', button);
+    setText('actHint', text);
     show('actHint', true);
     show('actTime', secondsLeft() !== null);
     show('warn', false);
   };
-  const warns = () => {
+  const warning = (button, chosen) => () => {
+    setText('lockBtn', button);
     setText('warnTime', '10 seconds left.');
-    const texts = [true, false].map((chosen) => warnText(s, team, chosen));
-    setText('warnText', texts[0].length > texts[1].length ? texts[0] : texts[1]);
+    setText('warnText', warnText(s, team, chosen));
     show('actHint', false);
     show('actTime', false);
     show('warn', true);
   };
-  const chooses = () => {
-    picks();
-    setText('lockBtn', CHOOSE);
-    setText('actHint', talkHint(s.counts));
-  };
-  const states = !open ? [() => {}] : secondsLeft() === null ? [picks] : [picks, warns];
-  if (open && s.step === 'discuss') states.push(chooses);
-  if (isAlone(s, team)) states.push(() => drawAction(s, team, open));
+  const none = s.step === 'discuss' ? CHOOSE : 'Pick an answer';
+  const chosen = thinking ? 'Change my pick to D' : 'Lock in D for the team';
+  const states = [];
+  if (open) {
+    states.push(hint(chosen, thinking ? thinkHint(s, team) : HINT_PICKED));
+    if (s.step === 'discuss') states.push(hint(none, talkHint(s.counts)));
+    if (secondsLeft() !== null) states.push(warning(chosen, true), warning(none, false));
+  } else states.push(() => drawAction(s, team, open)); // it won't change any more
   for (; ; fitStep++) {
     sizeQuestion(fitStep);
     const ok = states.every((state) => {
