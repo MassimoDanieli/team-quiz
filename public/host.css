@@ -84,6 +84,8 @@ summary { font-weight: 700; font-size: 1.1875rem; cursor: pointer; }
 
 @media (max-width: 47.99rem) {
   .host .bar { justify-content: space-between; }
+  .host .bar::after { content: none; }
+  .host .bar-btn { order: 0; }
   .host .bar nav { order: 1; flex: 1 0 100%; gap: 0 1rem; font-size: 0.9375rem; }
 }
 @media (min-width: 48rem) {
