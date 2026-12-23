@@ -62,8 +62,8 @@ const chrome = [
 const skip = chrome && globalThis.WebSocket ? false : 'needs Chrome and Node 22 or newer';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function until(fn, what) {
-  const end = Date.now() + 15000;
+async function until(fn, what, ms = 15000) {
+  const end = Date.now() + ms;
   while (Date.now() < end) {
     const value = await Promise.resolve(fn()).catch(() => null);
     if (value) return value;
@@ -71,6 +71,7 @@ async function until(fn, what) {
   }
   assert.fail('timed out: ' + what);
 }
+const STARTUP = 60000; // a busy CI machine can take long to start Chrome
 const freePort = () =>
   new Promise((resolve) => {
     const s = net.createServer().listen(0, () => {
@@ -199,13 +200,14 @@ describe('top bar, in Chrome', { skip }, () => {
       ],
       { stdio: 'ignore' }
     );
-    await until(() => fetch(url + '/healthz').then((r) => r.ok), 'the server');
+    await until(() => fetch(url + '/healthz').then((r) => r.ok), 'the server', STARTUP);
     const tab = await until(
       () =>
         fetch(`http://localhost:${debugPort}/json`)
           .then((r) => r.json())
           .then((l) => l.find((t) => t.type === 'page')),
-      'Chrome'
+      'Chrome',
+      STARTUP
     );
     ws = new globalThis.WebSocket(tab.webSocketDebuggerUrl);
     await new Promise((resolve, reject) => {
