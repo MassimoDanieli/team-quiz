@@ -131,11 +131,14 @@ function registerSocketHandlers(io, manager) {
   }
 
   // Revoke every session of an admin and drop their live sockets out of the
-  // admin role. Used when the super-admin removes the account or resets its
-  // password: otherwise an old or stolen token keeps working for up to 12h.
-  function kickAdmin(username) {
+  // admin role, except `keep`. Used when the password changes or the account is
+  // removed: a revoked token alone would leave the tabs already open in charge.
+  function kickAdmin(username, keep = null) {
     sessions.revokeAllForAdmin(username);
+    const own = manager.findByAdmin(username);
     for (const s of io.sockets.sockets.values()) {
+      if (s === keep) continue;
+      if (own) s.leave(`${own.code}:hosts`); // whatever role it has now
       if (s.data.role === 'admin' && s.data.admin === username) {
         if (s.data.code) s.leave(`${s.data.code}:hosts`);
         s.data.role = null;
@@ -286,7 +289,10 @@ function registerSocketHandlers(io, manager) {
         return;
       }
       loginThrottle.recordSuccess(ip);
-      openAdminSession(socket, username, sessions.issue('admin', username));
+      // verify() ignores spaces around the name: keep the account's own spelling,
+      // or this session would not be found when the account's sessions are ended.
+      const name = String(username).trim();
+      openAdminSession(socket, name, sessions.issue('admin', name));
     });
 
     // Resume an admin session from a previously issued token — no password
@@ -313,9 +319,9 @@ function registerSocketHandlers(io, manager) {
       const r = admins.changePassword(socket.data.admin, current, next);
       if (r.ok) {
         logger.info({ username: socket.data.admin }, 'admin changed own password');
-        // Force every other signed-in session (other tab/device) to log in
-        // again with the new password, then issue this socket a fresh token.
-        sessions.revokeAllForAdmin(socket.data.admin);
+        // Sign out every other session (other tab/device) at once, then issue
+        // this socket a fresh token.
+        kickAdmin(socket.data.admin, socket);
         const token = sessions.issue('admin', socket.data.admin);
         socket.data.sessionToken = token;
         socket.emit('passwordChanged', { token });
