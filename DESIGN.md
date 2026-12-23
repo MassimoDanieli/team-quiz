@@ -117,6 +117,9 @@ Questions over 80 characters use 84% of the question size. After the reveal the 
 - Question, four answers, clock and lock button are on screen together, without scrolling, for every question at 1280x720, 1366x768, 1440x800, 960x720 and 390x844 (`test/fit.test.js`).
 - The lock button, with the clock or time warning, stays pinned to the bottom of windows at least 17rem tall, including phones held sideways.
 
+- No page scrolls sideways. Code names of 16 characters or more go to a new line whole, and break before a dot, a bracket or a capital, or after an underscore or a slash, only when they are longer than the line.
+- Every new phase starts with its important part on screen: lobby, team, question, verdict, final result. Updates within a phase never move the page.
+
 ### Big screen
 - The page is one slide that never scrolls. Every size is a multiple of `--u`, 1% of a 16:9 slide's width, so a 1280x720 share and a 1920x1080 projector show the same picture.
 - `--fit` scales the question side from 1.25 down to 0.5 and takes the largest size that fits. Name lists too long even at 0.5 end in "and 12 more".

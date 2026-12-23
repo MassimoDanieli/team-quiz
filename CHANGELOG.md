@@ -24,7 +24,14 @@ from an older version of the technical overview.
   Spacing shrinks first, then the text; answers stay at 16px or more.
 - With always-visible scrollbars, as on Windows, the top bar stopped 15px short of the right
   edge on pages that don't scroll.
-- A new question starts at the top of the page, also after scrolling down to an explanation.
+- Every new phase starts with its important part on screen: the lobby, your team, the
+  question, the verdict or the final result, wherever you had scrolled to.
+- A refresh could lose your team when the address held another game's code. The game you
+  joined now wins, the address is corrected, and a wrong code no longer costs you your place
+  in a game that is still open.
+- Long code names made some pages scroll sideways on phones. They now break at sensible points.
+- After a long explanation, the next question could be sized wrongly and hide an answer
+  without saying so.
 
 ## 1.14.1 (2026-12-23)
 
