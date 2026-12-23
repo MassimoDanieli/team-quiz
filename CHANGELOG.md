@@ -3,7 +3,7 @@
 Newest first. Dates are from git. Versions before 1.5.0 are not in git: those entries come
 from an older version of the technical overview.
 
-## Unreleased
+## 1.14.0 (2026-12-23)
 
 ### Added
 
