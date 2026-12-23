@@ -3,6 +3,25 @@
 Newest first. Dates are from git. Versions before 1.5.0 are not in git: those entries come
 from an older version of the technical overview.
 
+## 1.14.2 (2026-12-23)
+
+### Added
+
+- An automated check that draws all 664 questions on the player page at five window sizes.
+
+### Changed
+
+- The join page says what the game is about: "Two teams. One question. Think together."
+- Technical overview and Admin moved from the top bar to a footer on every page.
+- The top bar takes one line on phones, instead of three.
+
+### Fixed
+
+- At common laptop sizes the lock bar covered answer D, on most questions at 1280x720. The
+  question, its four answers, the clock and the lock button now fit on screen together.
+  Spacing shrinks first, then the text; answers stay at 16px or more.
+- A new question starts at the top of the page, also after scrolling down to an explanation.
+
 ## 1.14.1 (2026-12-23)
 
 ### Added
