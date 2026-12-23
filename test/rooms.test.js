@@ -13,7 +13,7 @@ function fakeStore() {
   return {
     getUsed: (id) => m[id] || [],
     markUsed: (id, q) => (m[id] = m[id] || []).push(q),
-    resetUsed: (id) => (m[id] = []),
+    resetUsed: (id, ids) => (m[id] = ids ? (m[id] || []).filter((q) => !ids.includes(q)) : []),
     filePath: () => ':memory:'
   };
 }

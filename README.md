@@ -145,13 +145,15 @@ running. Admins cannot create other admins — only the super-admin can.
 ### No repeats
 
 Every question has a stable id. Each new question is drawn at random from the ones not
-yet used, and is recorded immediately. When all 60 have been used the history clears and
-the pool starts over. The host panel shows **M / 60 used overall**.
+yet used in the chosen set and difficulty, and is recorded immediately. When those run
+out, only their history clears; other difficulties keep theirs. Even then, a match does
+not repeat a question it has already asked while others are left, and the same question
+never comes up twice in a row. The host panel shows how many of the set are used.
 
 - **New match** — resets scores and teams (players stay), but **keeps** the question
   history, so the next match continues with fresh questions.
 - **Reset question history** — clears the used list so questions can appear again
-  (e.g. to start a brand-new run of the 60).
+  (e.g. to start a brand-new run). A match in progress still avoids its own questions.
 
 ---
 

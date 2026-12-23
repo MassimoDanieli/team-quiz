@@ -35,6 +35,8 @@ class GameEngine {
       for (const q of sets[id].questions) c[q.difficulty || 'hard']++;
       this.tierCounts[id] = c;
     }
+    this.asked = new Set(); // keys of the questions asked in this match
+    this.lastAsked = null; // key of the latest question; outlives the match
     this.game = this._fresh({});
   }
 
@@ -140,6 +142,7 @@ class GameEngine {
     g.questionNumber = 0;
     g.history = [];
     g.endedByHost = false;
+    this.asked.clear();
     this._nextQuestion();
     return { ok: true };
   }
@@ -150,21 +153,45 @@ class GameEngine {
     return { ok: true };
   }
 
-  _nextQuestion() {
-    const g = this.game;
-    const set = this.sets[g.stackId] || this.sets[this.defaultStack];
-    // Difficulty filter; if the set has no questions in the chosen tiers, fall back to all.
-    let pool = set.questions.filter((q) => g.difficulty.includes(q.difficulty || 'hard'));
+  // Picks from the chosen set and tiers: never asked before if possible, else
+  // not in this match, and never the question that was just on screen.
+  _draw(set) {
+    const key = (q) => set.id + '/' + q.id;
+    // If the set has no questions in the chosen tiers, fall back to all.
+    let pool = set.questions.filter((q) => this.game.difficulty.includes(q.difficulty || 'hard'));
     if (pool.length === 0) pool = set.questions;
+
+    // This match has had them all: a second round is the only way on.
+    if (pool.every((q) => this.asked.has(key(q)))) pool.forEach((q) => this.asked.delete(key(q)));
+
     const used = this.store.getUsed(set.id);
     let unused = pool.filter((q) => !used.includes(q.id));
     if (unused.length === 0) {
-      this.store.resetUsed(set.id);
-      unused = pool.slice();
+      // Only these tiers ran out; the others keep their history.
+      this.store.resetUsed(
+        set.id,
+        pool.map((q) => q.id)
+      );
+      unused = pool;
     }
-    const q = unused[Math.floor(Math.random() * unused.length)];
+
+    const notLast = (q) => key(q) !== this.lastAsked;
+    const fresh = (q) => notLast(q) && !this.asked.has(key(q));
+    // `unused` can hold only questions from this match, after a history reset.
+    const from = [unused.filter(fresh), pool.filter(fresh), pool.filter(notLast), pool].find(
+      (list) => list.length > 0
+    );
+    const q = from[Math.floor(Math.random() * from.length)];
+    this.asked.add(key(q));
+    this.lastAsked = key(q);
     this.store.markUsed(set.id, q.id);
-    g.current = q;
+    return q;
+  }
+
+  _nextQuestion() {
+    const g = this.game;
+    const set = this.sets[g.stackId] || this.sets[this.defaultStack];
+    g.current = this._draw(set);
     g.currentSetId = set.id;
     g.votes = { A: null, B: null };
     g.lastReveal = null;
