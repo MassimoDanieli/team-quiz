@@ -50,7 +50,7 @@ body { color: var(--ink); font: 400 var(--body)/1.5 var(--font); min-height: 100
 h1, h2 { line-height: 1.2; text-wrap: balance; }
 h1 { font-size: var(--q); }
 h2 { font-size: calc(var(--body) * 1.2); }
-h1:focus, .verdict:focus, .winner-name:focus { outline: none; }
+h1:focus, .verdict:focus, #why:focus, .winner-name:focus { outline: none; }
 a { color: inherit; text-underline-offset: 0.2em; text-decoration-thickness: 2px; }
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -258,6 +258,16 @@ label.answer:has(:focus-visible) { outline: 4px solid var(--ink); outline-offset
 .result { background: var(--paper); border-radius: 0.75rem; padding: 1.25rem 1.5rem; margin-top: 1.5rem; }
 .verdict { font-weight: 700; font-size: var(--a); line-height: 1.3; }
 #why { max-width: 60em; margin-top: 0.25rem; font-size: calc(var(--body) * 1.1); }
+
+/* At the reveal, app.js uses --room and --type to get the explanation on screen too. */
+.fit .question[data-done] { font-size: max(1.25rem, calc(max(1.375rem, var(--q) * 0.6) * var(--type, 1))); margin-bottom: calc(1.25rem * var(--room, 1)); }
+.fit .result { padding: calc(1.25rem * var(--room, 1)) 1.5rem; margin-top: calc(1.5rem * var(--room, 1)); }
+.fit .verdict { font-size: max(1.125rem, calc(var(--a) * var(--type, 1))); }
+.fit #why { font-size: max(1rem, calc(var(--body) * 1.1 * var(--type, 1))); line-height: calc(1.4 + 0.1 * var(--type, 1)); }
+/* Takes no room of its own, so nothing moves when it goes. */
+.why-more { position: sticky; bottom: 0; height: 0; }
+.why-more .more { position: absolute; bottom: 0.5rem; left: 0; }
+.why-more::before { content: ''; position: absolute; inset: auto 0 0; height: 3.25rem; background: var(--ground); }
 
 /* Team status */
 .teams h2 { margin-bottom: 1rem; }

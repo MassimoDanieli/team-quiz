@@ -132,7 +132,11 @@
         </div>
         <div class="result" id="result" hidden>
           <p class="verdict" id="verdict" tabindex="-1"></p>
-          <p id="why"></p>
+          <p id="why" tabindex="-1"></p>
+        </div>
+        <!-- Only while the end of the explanation is below the screen. -->
+        <div class="why-more" id="whyMore" hidden>
+          <button type="button" class="more" id="whyBtn">Explanation below <svg class="icon" aria-hidden="true"><use href="#i-down" /></svg></button>
         </div>
       </section>
 
