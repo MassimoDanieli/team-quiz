@@ -47,8 +47,7 @@ html { overflow-y: auto; } /* a slide: it fills the screen */
   .big .answers[data-short] { grid-template-columns: 1fr 1fr; }
   .big .answers.revealed .answer { font-size: calc(var(--s) * 2.2); padding-block: 0.3em; min-height: 0; }
   .big .answers.revealed .answer.plain { font-size: calc(var(--s) * 1.9); }
-  .big .tags { flex: 0 1 auto; max-width: 100%; }
-  .big .tag { font-size: calc(var(--s) * 1.7); min-width: 0; overflow-wrap: anywhere; }
+  .big .tag { font-size: calc(var(--s) * 1.7); }
   .big .result { font-size: calc(var(--s) * 2); line-height: 1.35; margin-top: calc(var(--s) * 1.2); padding: calc(var(--s) * 0.9) calc(var(--s) * 1.4); }
   .big .result p { max-width: none; font-size: inherit; }
   .big #why { max-width: none; margin-top: calc(var(--s) * 1.2); font-size: calc(var(--s) * 2); }

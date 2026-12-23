@@ -199,21 +199,15 @@ button { cursor: pointer; }
 .answer { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0.75em; background: var(--paper); border: 2px solid var(--ink); border-radius: 0.75rem; padding: calc(0.5em * var(--room, 1)) 0.7em; font-size: var(--a-fit, var(--a)); line-height: 1.25; }
 .answer .txt { flex: 1 1 calc(100% - 3em); min-width: 0; overflow-wrap: anywhere; }
 .key { flex: none; width: 1.7em; height: 1.7em; display: grid; place-items: center; border: 2px solid currentColor; border-radius: 50%; font-weight: 700; line-height: 1; }
-.tag { display: flex; align-items: center; gap: 0.4em; font-size: max(1rem, 0.72em); font-weight: 700; }
+.tag { display: flex; align-items: center; gap: 0.4em; font-size: max(1rem, 0.72em); font-weight: 700; min-width: 0; overflow-wrap: anywhere; } /* long team names wrap */
 .tag + .tag { margin-top: 0.15em; }
-.tags { flex: none; padding-left: 2.45em; } /* under the text, unless there is room beside it */
+.tags { flex: 0 1 auto; max-width: 100%; padding-left: 2.45em; } /* under the text, unless there is room beside it */
 .icon { flex: none; width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 @media (min-width: 68.75rem) {
   .answers[data-short] { grid-template-columns: 1fr 1fr; }
   .answers:not([data-short]) .answer { flex-wrap: nowrap; }
   .answers:not([data-short]) .txt { flex-basis: 0; }
   .answers:not([data-short]) .tags { max-width: 45%; padding-left: 0; }
-}
-
-/* In narrow windows a long team name would widen the page. */
-@media (max-width: 68.74rem) {
-  .tags { flex: 0 1 auto; max-width: 100%; }
-  .tag { min-width: 0; overflow-wrap: anywhere; }
 }
 
 /* open: real radio buttons, drawn as the letter */
