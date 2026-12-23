@@ -9,9 +9,14 @@ const $ = (id) => document.getElementById(id);
 const show = (id, on) => ($(id).hidden = !on);
 const setText = (id, text) => ($(id).textContent = text);
 const announce = (text) => setText('live', text);
+const count = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
 
 // ---- Signing in ----
 if (!suToken) show('superLogin', true);
+fetch('/config')
+  .then((r) => r.json())
+  .then((c) => show('superOff', c.superEnabled === false))
+  .catch(() => {});
 
 socket.on('connect', () => {
   if (!$('conn').hidden) {
@@ -219,7 +224,7 @@ function rowButtons(username) {
 }
 
 socket.on('superState', ({ admins, rooms }) => {
-  setText('statBadge', admins.length + ' admins · ' + rooms.length + ' games');
+  setText('statBadge', count(admins.length, 'admin') + ' · ' + count(rooms.length, 'game'));
 
   $('adminList').replaceChildren(
     admins.length
