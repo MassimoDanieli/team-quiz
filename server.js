@@ -68,7 +68,15 @@ app.use(
 app.get('/instructions.html', (req, res) => res.redirect(301, '/guide.html'));
 app.get('/overview.html', (req, res) => res.redirect(301, '/tech.html'));
 
-app.use(express.static(config.PUBLIC_DIR));
+// Fonts are kept by the browser, so text does not redraw on every page. To change
+// a font, give the file a new name.
+app.use(
+  express.static(config.PUBLIC_DIR, {
+    setHeaders: (res, file) => {
+      if (file.endsWith('.woff2')) res.setHeader('Cache-Control', 'public, max-age=31536000');
+    }
+  })
+);
 
 app.get('/config', (req, res) =>
   res.json({

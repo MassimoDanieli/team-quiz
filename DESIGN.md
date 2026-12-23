@@ -14,17 +14,17 @@ colors:
   team-b-orange: "#f07a2b"
 typography:
   question:
-    fontFamily: "Andika, Verdana, sans-serif"
+    fontFamily: "Andika, 'Andika Fallback', Verdana, sans-serif"
     fontSize: "3.75rem"
     fontWeight: 700
     lineHeight: 1.18
   answer:
-    fontFamily: "Andika, Verdana, sans-serif"
+    fontFamily: "Andika, 'Andika Fallback', Verdana, sans-serif"
     fontSize: "1.875rem"
     fontWeight: 400
     lineHeight: 1.25
   body:
-    fontFamily: "Andika, Verdana, sans-serif"
+    fontFamily: "Andika, 'Andika Fallback', Verdana, sans-serif"
     fontSize: "1.25rem"
     fontWeight: 400
     lineHeight: 1.5
@@ -91,9 +91,11 @@ A pale green page with dark green ink, and two bright colours reserved for the t
 
 **The Never Colour Alone Rule.** Hide the colour and every state must still be readable from its border, mark and words.
 
+**The Still Bar Rule.** The top bar has one height, type size and set of positions on every page, signed in or not. The current page gets an underline and nothing else. In a game it shows game details in the same space. It is defined once, in `public/play.css`; only the big screen has its own.
+
 ## Typography
 
-**Display and Body Font:** Andika (Verdana fallback), self-hosted in `public/fonts`. It was drawn for people learning to read, so similar letters stay distinct.
+**Display and Body Font:** Andika, self-hosted in `public/fonts` and preloaded. Until it arrives, "Andika Fallback" stands in: Arial scaled to the same widths and heights, so text does not jump. It was drawn for people learning to read, so similar letters stay distinct.
 
 ### Hierarchy
 

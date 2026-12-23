@@ -6,7 +6,13 @@
 @font-face { font-family: Andika; font-weight: 700; font-display: swap; src: url('/fonts/andika-700-latin-ext.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 @font-face { font-family: Andika; font-weight: 700; font-display: swap; src: url('/fonts/andika-700-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 
+/* Stands in while Andika loads: Arial, scaled to Andika's widths and heights, so
+   the text does not move when it arrives. */
+@font-face { font-family: 'Andika Fallback'; font-weight: 400; src: local('Arial'), local('ArialMT'), local('Liberation Sans'), local('Arimo'); size-adjust: 104.5%; ascent-override: 116.7%; descent-override: 37.3%; line-gap-override: 0%; }
+@font-face { font-family: 'Andika Fallback'; font-weight: 700; src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('Arimo Bold'); size-adjust: 102%; ascent-override: 119.6%; descent-override: 38.2%; line-gap-override: 0%; }
+
 :root {
+  --font: Andika, 'Andika Fallback', Verdana, sans-serif;
   --ground: #e3f1e7;
   --ink: #12302a;
   --ink-2: #1f4a41;
@@ -35,8 +41,9 @@
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 [hidden] { display: none !important; }
-html { background: var(--ground); accent-color: var(--ink); scrollbar-color: var(--ink) var(--ground); }
-body { color: var(--ink); font: 400 var(--body)/1.5 Andika, Verdana, sans-serif; min-height: 100vh; caret-color: var(--ink); }
+/* Room for the scrollbar even without one, so every page lines up. */
+html { scrollbar-gutter: stable; background: var(--ground); accent-color: var(--ink); scrollbar-color: var(--ink) var(--ground); }
+body { color: var(--ink); font: 400 var(--body)/1.5 var(--font); min-height: 100vh; caret-color: var(--ink); }
 ::selection { background: var(--ink); color: var(--paper); }
 h1, h2 { line-height: 1.2; text-wrap: balance; }
 h1 { font-size: var(--q); }
@@ -48,36 +55,49 @@ button { cursor: pointer; }
 :focus-visible { outline: 4px solid var(--ink); outline-offset: 4px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* Header */
-.bar { background: var(--ink); color: var(--paper); display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 2rem; padding: 0.75rem var(--pad); font-size: 1.125rem; }
+/* Top bar: one height, one type size and one set of positions on every page,
+   signed in or not. Only the big screen has its own (spectate.css). Nothing
+   else may style it: test/top-bar.test.js checks. Each row is as tall as a
+   button, so showing one moves nothing. */
+.bar { background: var(--ink); color: var(--paper); display: flex; flex-wrap: wrap; align-content: flex-start; align-items: center; column-gap: 2rem; min-height: 3.25rem; padding: 0.5rem var(--pad); font: 400 1rem/1.5 var(--font); }
 .bar :focus-visible { outline-color: var(--paper); outline-offset: 2px; }
-.brand { font-weight: 700; text-decoration: none; padding: 0.375rem 0; }
-.bar nav { display: flex; flex-wrap: wrap; gap: 0 1.25rem; font-size: 1rem; }
-.bar nav a { padding: 0.375rem 0; text-decoration-color: transparent; }
+.brand { font-weight: 700; text-decoration: none; white-space: nowrap; padding: 0.375rem 0; }
+.bar nav { flex: 1 1 auto; display: flex; flex-wrap: wrap; column-gap: 1.25rem; }
+.bar nav a { padding: 0.375rem 0; white-space: nowrap; text-decoration-color: transparent; }
 .bar nav a:hover, .bar nav a[aria-current] { text-decoration-color: currentColor; }
-.bar-game { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1.5rem; }
-.bar-team { margin-left: auto; }
-.bar-btn { background: transparent; border: 2px solid var(--rule); border-radius: 0.5rem; padding: 0.375rem 0.875rem; }
+.bar-game { flex: 1; min-width: 0; display: flex; align-items: center; column-gap: 1.5rem; }
+.bar-game > span { white-space: nowrap; }
+.bar-game > .bar-team { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: right; }
+.bar-team[hidden] + .bar-btn { margin-left: auto; }
+.bar-btn { flex: none; background: transparent; border: 2px solid var(--rule); border-radius: 0.5rem; padding: 0.25rem 0.875rem; }
 .bar-btn:hover { border-color: var(--paper); }
 .bar-leave { border-color: transparent; padding-inline: 0; text-decoration: underline; text-underline-offset: 0.2em; }
-.leave-ask { background: var(--paper); border-bottom: 3px solid var(--ink); display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem 0.75rem; padding: 0.625rem var(--pad); font-size: 1.125rem; }
-.leave-ask p { font-weight: 700; margin-right: 0.5rem; }
-.small-btn { background: var(--paper); border: 2px solid var(--ink); border-radius: 0.5rem; padding: 0.375rem 0.875rem; }
-.small-btn:hover { background: var(--ground); }
-@media (max-width: 39.99rem) {
-  .bar { column-gap: 1rem; }
-  .bar::after { content: ''; order: 1; flex-basis: 100%; } /* buttons above, game and team below */
+/* Phones: name and buttons on top, links or game below */
+@media (max-width: 47.99rem) {
+  .bar { column-gap: 0.75rem; min-height: 5.25rem; }
+  .bar::after { content: ''; order: 1; flex-basis: 100%; }
+  .bar nav { order: 2; flex: 1 0 100%; }
+  .bar nav a { padding: 0.25rem 0; }
   .bar-game { display: contents; }
-  .bar-btn { order: 1; font-size: 1rem; padding: 0.25rem 0.625rem; }
-  #soundToggle { margin-left: auto; }
+  .bar-game > span { order: 2; line-height: 2rem; }
+  .bar-btn { padding-inline: 0.625rem; }
+  .bar-btn:first-of-type { margin-left: auto; }
   .bar-leave { padding-inline: 0; }
-  .bar-game > span { order: 2; }
+}
+@media (max-width: 31.99rem) {
+  .bar { min-height: 7.25rem; } /* the links take two rows, so the game does too */
+  .bar-game > span { flex: 1 0 100%; }
+  .bar-game > .bar-team { flex-basis: 100%; text-align: left; }
 }
 @media (max-width: 22.5rem) {
   :root { --pad: 1rem; }
   .bar { column-gap: 0.5rem; }
-  .bar-btn:not(.bar-leave) { padding-inline: 0.5rem; }
+  .bar-btn:not(.bar-leave) { padding-inline: 0.375rem; }
 }
+.leave-ask { background: var(--paper); border-bottom: 3px solid var(--ink); display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem 0.75rem; padding: 0.625rem var(--pad); font-size: 1.125rem; }
+.leave-ask p { font-weight: 700; margin-right: 0.5rem; }
+.small-btn { background: var(--paper); border: 2px solid var(--ink); border-radius: 0.5rem; padding: 0.375rem 0.875rem; }
+.small-btn:hover { background: var(--ground); }
 .conn { background: var(--paper); border-bottom: 3px dashed var(--wrong); color: var(--wrong); font-weight: 700; padding: 0.75rem var(--pad); }
 
 .primary { background: var(--ink); color: var(--paper); border: 3px solid var(--ink); border-radius: 0.75rem; font-weight: 700; font-size: var(--a); line-height: 1.2; padding: 0.7em 1.2em; transition: background 0.15s; }
@@ -209,7 +229,7 @@ label.answer:has(:focus-visible) { outline: 4px solid var(--ink); outline-offset
 .edge-a.edge, #rowA .edge, .chip-set.A .edge { stroke: var(--team-a); }
 .edge-b.edge, #rowB .edge, .chip-set.B .edge { stroke: var(--team-b); }
 .lens { fill: var(--ground); }
-.set-key { font: 700 52px Andika, Verdana, sans-serif; fill: var(--ink); }
+.set-key { font: 700 52px var(--font); fill: var(--ink); }
 .disc { fill: var(--paper); stroke: var(--ink); stroke-width: 3; }
 .a-in .fill-a, .b-in .fill-b, .in .fill { opacity: 1; transform: none; }
 .a-in .edge-a, .b-in .edge-b, .in .case, .in .edge { stroke-dasharray: none; }

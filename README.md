@@ -69,6 +69,7 @@ npm test
 Node's built-in runner (`node --test`) covers four files:
 
 - **`test/engine.test.js`** — the `GameEngine` in isolation with an in-memory store: scoring, the win/tie rule, no-repeat + reset, vote locking, timer, difficulty tiers, and answer hiding. Fast, no sockets.
+- **`test/top-bar.test.js`** — measures the top bar on every page in a real Chrome: nothing in it may move between pages, on signing in, or in a game. Skipped where Chrome isn't installed.
 - **`test/rooms.test.js`** — the `RoomManager`: unique codes, per-room isolation, capacity, idle sweep, and per-admin lookup.
 - **`test/admins.test.js`** — the admin store: validation, scrypt hashing (no plaintext on disk), verify/reset/change/remove, and super-admin verification.
 - **`test/game.test.js`** — the real server over live sockets: game logic end-to-end, admin + super-admin authentication, room isolation, input sanitisation and `/healthz`.

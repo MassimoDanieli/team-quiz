@@ -1,10 +1,8 @@
 /* Host panel, on top of play.css: the same shapes at working density. */
-.host { --q: 1.5rem; --a: 1.0625rem; --body: 1rem; --pad: 1.25rem; font-size: 1rem; line-height: 1.45; }
+.host { --q: 1.5rem; --a: 1.0625rem; --body: 1rem; font-size: 1rem; line-height: 1.45; }
 .host h1 { font-size: 1.75rem; }
 .host h2 { font-size: 1.1875rem; }
 .host h3 { font-size: 1rem; }
-.host .bar { font-size: 1rem; padding-block: 0.375rem; }
-.host .bar nav { flex: 1; }
 .panel-page { display: grid; gap: 1rem; padding: 1rem var(--pad) 2rem; max-width: 100rem; margin: 0 auto; }
 .live-col, .setup-col { display: grid; gap: 1rem; align-content: start; min-width: 0; }
 .block { border-top: 2px solid var(--ink); padding-top: 0.625rem; min-width: 0; }
@@ -101,10 +99,6 @@ summary { font-weight: 700; font-size: 1.1875rem; cursor: pointer; }
 #askPwWrap { max-width: 24rem; margin-bottom: 0.625rem; }
 
 @media (max-width: 47.99rem) {
-  .host .bar { justify-content: space-between; }
-  .host .bar::after { content: none; }
-  .host .bar-btn { order: 0; }
-  .host .bar nav { order: 1; flex: 1 0 100%; gap: 0 1rem; font-size: 0.9375rem; }
   .admin-page .pair { grid-template-columns: 1fr; }
   .admin-page :is(th, td) { padding-right: 0.5rem; }
   #adminList tr { display: grid; grid-template-columns: minmax(0, 1fr) 6.75rem 4rem; border-bottom: 2px solid var(--rule); }
