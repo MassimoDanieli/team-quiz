@@ -87,6 +87,7 @@ Node's built-in runner (`node --test`) covers, among others:
 - **`test/first-picks-fit-*.test.js`**, **`first-picks-pages.test.js`** — with first picks on, every question fits as well as without them, and always on the big screen.
 - **`test/first-picks-flow.test.js`** — a real game with first picks: by keyboard, with a refresh in every step, and from the host panel.
 - **`test/bad-input.test.js`** — every event and web address with values no page would send, and random ones while a match is played: they are refused, and the match goes on.
+- **`test/same-tab.test.js`** — in Chrome: while a page reloads, its old copy doesn't erase the player's place.
 - **`test/rooms.test.js`** — the `RoomManager`: unique codes, per-room isolation, capacity, idle sweep, and per-admin lookup.
 - **`test/admins.test.js`** — the admin store: validation, scrypt hashing (no plaintext on disk), verify/reset/change/remove, and super-admin verification.
 - **`test/game.test.js`** — the real server over live sockets: game logic end-to-end, admin + super-admin authentication, room isolation, input sanitisation and `/healthz`.

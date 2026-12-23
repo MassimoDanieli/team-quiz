@@ -23,6 +23,11 @@ from an older version of the technical overview.
   the picking ends, and is never logged, saved or put in the recap. In a small team, or when
   everyone picks the same, others can still work it out, and the page says so.
 
+### Fixed
+
+- After a refresh, the page could lose the player's place, so the next refresh asked them to
+  join again. The old copy of the page no longer erases what the new one has stored.
+
 ## 1.14.4 (2026-12-23)
 
 ### Changed
