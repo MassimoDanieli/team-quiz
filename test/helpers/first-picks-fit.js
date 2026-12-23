@@ -236,7 +236,9 @@ const PAGE_CODE = [gameState, pickState, seen, bar, checkQuestions, checkBar, ch
 
 // Each size: width, height, whether everything has to fit, and how many reveals may
 // need the "Explanation below" cue where they don't need it without first picks.
-function fitTests(SIZES) {
+// One size per test file, so that CI can spread them over its jobs. The slowest sizes
+// have a second file for the lock bar: `part` is then 'bar' in one, 'rest' in the other.
+function fitTests([width, height, all, cues], part = 'all') {
   describe('first picks fit like the game without them', { skip }, () => {
     let browser;
     before(async () => {
@@ -244,7 +246,7 @@ function fitTests(SIZES) {
     });
     after(() => browser && browser.stop());
 
-    for (const [width, height, all, cues] of SIZES) {
+    if (part !== 'bar') {
       test(`${width}x${height}: picking and talking`, async (t) => {
         await openAt(browser, width, height);
         const r = await browser.run(`${PAGE_CODE}; checkQuestions(${JSON.stringify(sets)})`);
@@ -253,15 +255,6 @@ function fitTests(SIZES) {
         assert.strictEqual(r.counts, width >= 1100 ? total : 0, 'counts beside the answers');
         assert.ok(!r.problems.length, `${r.problems.length}: ${r.problems.slice(0, 4).join('\n')}`);
         if (all) assert.strictEqual(r.unfit, 0);
-      });
-
-      test(`${width}x${height}: every text of the lock bar`, async (t) => {
-        await openAt(browser, width, height);
-        const r = await browser.run(`${PAGE_CODE}; checkBar(${JSON.stringify(sets)})`);
-        t.diagnostic(`"More answers below" in ${r.cues} states`);
-        assert.strictEqual(r.count, total);
-        assert.ok(!r.problems.length, `${r.problems.length}: ${r.problems.slice(0, 4).join('\n')}`);
-        if (all) assert.strictEqual(r.cues, 0);
       });
 
       test(`${width}x${height}: the reveal, with its line`, async (t) => {
@@ -274,6 +267,17 @@ function fitTests(SIZES) {
         assert.ok(!r.problems.length, `${r.problems.length}: ${r.problems.slice(0, 4).join('\n')}`);
         if (all) assert.strictEqual(r.scrolled, 0);
         assert.ok(r.newCues <= cues, `${r.newCues} new cues`);
+      });
+    }
+
+    if (part !== 'rest') {
+      test(`${width}x${height}: every text of the lock bar`, async (t) => {
+        await openAt(browser, width, height);
+        const r = await browser.run(`${PAGE_CODE}; checkBar(${JSON.stringify(sets)})`);
+        t.diagnostic(`"More answers below" in ${r.cues} states`);
+        assert.strictEqual(r.count, total);
+        assert.ok(!r.problems.length, `${r.problems.length}: ${r.problems.slice(0, 4).join('\n')}`);
+        if (all) assert.strictEqual(r.cues, 0);
       });
     }
   });

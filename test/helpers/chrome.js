@@ -1,6 +1,6 @@
 'use strict';
 // A real Chrome and a real server for the browser tests, without extra packages.
-// SKIPPED where Chrome is missing (set CHROME_PATH to point at one).
+// SKIPPED where Chrome is missing (set CHROME_PATH to point at one), but an error on CI.
 
 const assert = require('node:assert');
 const { spawn } = require('node:child_process');
@@ -21,6 +21,7 @@ const chrome = [
   '/usr/bin/chromium'
 ].find((p) => p && fs.existsSync(p));
 const skip = chrome && globalThis.WebSocket ? false : 'needs Chrome and Node 22 or newer';
+if (skip && process.env.CI) throw new Error('Not skipped on CI: ' + skip);
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(fn, what, ms = 15000) {
