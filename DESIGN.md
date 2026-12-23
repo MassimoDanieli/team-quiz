@@ -62,7 +62,7 @@ components:
 
 Two teams are two sets. Each circle closes when its team commits, and the answer appears where they overlap. Everything else is quiet: flat colour, ink outlines, large schoolbook lettering and plenty of room to read and talk.
 
-This system covers the player screen (`public/play.css`) and the big screen (`public/spectate.css`, on top of it). The host, admin, guide and technical pages still use the earlier look in `public/style.css` until they are moved over.
+This system covers the player screen (`public/play.css`), and on top of it the big screen (`public/spectate.css`) and the host panel (`public/host.css`). The admin, guide and technical pages still use the earlier look in `public/style.css` until they are moved over.
 
 **Key Characteristics:**
 - The question is the largest thing on screen; score and time stay small.
@@ -118,6 +118,11 @@ Questions over 80 characters use 84% of the question size. After the reveal the 
 - The team column keeps a fixed size: names at 1.8u, score and clock at 3.6u. Long team names shrink the circles, never the score or clock.
 - Under 60rem wide or 30rem tall (small or zoomed-in windows) it stacks and scrolls like the player screen.
 - After the match the recap shows one question at a time, with buttons or the arrow keys.
+
+### Host panel
+- Denser: body 1rem, question 1.5rem, answers 1.0625rem. From 64rem wide, the running match is on the left and the settings are on the right.
+- One solid ink button per phase, always in the same place: Draw teams, Start game, Reveal answer, Next question, Play again. It ignores clicks for 0.7 seconds after a phase change, so a late click can't skip a step.
+- Actions that end or erase something sit in their own dashed red block, end in "…", and ask for confirmation beside the button, with the focus on Cancel.
 
 ## Elevation & Depth
 

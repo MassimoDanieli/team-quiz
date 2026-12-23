@@ -3,204 +3,218 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#12302A" />
   <title>Host · Team Quiz</title>
-  <link rel="stylesheet" href="/style.css" />
+  <link rel="preload" href="/fonts/andika-700-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/play.css" />
+  <link rel="stylesheet" href="/host.css" />
 </head>
-<body>
-  <nav class="sitenav">
-    <div class="sitenav-inner">
-      <a class="sitenav-brand" href="/index.html">🎯 Team Quiz</a>
-      <div class="sitenav-links">
-        <a href="/index.html">Play</a>
-        <a href="/host.html" class="active">Host</a>
-        <a href="/guide.html">How to run it</a>
-        <a href="/tech.html">Technical overview</a>
-        <a href="/admin.html">Admin</a>
-      </div>
-    </div>
-  </nav>
-  <div class="wrap">
-    <div id="hostLogin" style="display:none;">
-      <div class="center"><h1>Host control</h1></div>
-      <div class="panel">
-        <h2>Host sign-in</h2>
-        <label class="small muted">Username</label>
-        <input class="text" id="hostUser" autocomplete="username" placeholder="your admin username" />
-        <div class="spacer"></div>
-        <label class="small muted">Password</label>
-        <input class="text" id="hostPw" type="password" autocomplete="current-password" placeholder="your password" />
-        <div class="spacer"></div>
-        <button class="btn" id="hostLoginBtn" style="width:100%;">Enter</button>
-        <div id="hostLoginError" class="small" style="color:var(--red);margin-top:10px;"></div>
-        <p class="small muted" style="margin-top:10px;">No account? Ask the super-admin to create one for you.</p>
-      </div>
-    </div>
+<body class="host">
+  <!-- Shared shapes. Not display:none: patterns inside hidden elements do not paint. -->
+  <svg class="sr" aria-hidden="true">
+    <defs>
+      <pattern id="patA" width="16" height="16" patternUnits="userSpaceOnUse">
+        <rect width="16" height="16" fill="#2450B8" />
+        <circle cx="8" cy="8" r="2.6" fill="#fff" />
+      </pattern>
+      <pattern id="patB" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <rect width="12" height="12" fill="#F07A2B" />
+        <rect width="4" height="12" fill="#12302A" />
+      </pattern>
+      <g id="setsArt">
+        <circle cx="106" cy="103" r="96" fill="url(#patA)" />
+        <circle cx="210" cy="103" r="96" fill="url(#patB)" />
+        <path d="M158 22.3A96 96 0 0 1 158 183.7A96 96 0 0 1 158 22.3Z" fill="#E3F1E7" />
+        <circle cx="106" cy="103" r="96" fill="none" stroke="#12302A" stroke-width="4" />
+        <circle cx="210" cy="103" r="96" fill="none" stroke="#12302A" stroke-width="4" />
+      </g>
+      <symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 7v5l3 2M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18z" /></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><path d="M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z" /></symbol>
+      <symbol id="i-tick" viewBox="0 0 24 24"><path d="M4 13l5 5L20 6" /></symbol>
+      <symbol id="i-cross" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19" /></symbol>
+    </defs>
+  </svg>
 
-    <div id="hostApp" style="display:none;">
-    <div class="topbar">
+  <header class="bar">
+    <a class="brand" href="/index.html">Team Quiz</a>
+    <nav aria-label="Site">
+      <a href="/index.html">Play</a>
+      <a href="/host.html" aria-current="page">Host</a>
+      <a href="/guide.html">How to run it</a>
+      <a href="/tech.html">Technical overview</a>
+      <a href="/admin.html">Admin</a>
+    </nav>
+    <button type="button" class="bar-btn" id="signOutBtn" hidden>Sign out</button>
+  </header>
+
+  <!-- The only live region on the page, apart from error messages. -->
+  <div class="sr" id="live" role="status" aria-live="polite" aria-atomic="true"></div>
+  <p class="conn" id="conn" hidden>Connection lost. Reconnecting… Buttons won’t work until it’s back.</p>
+
+  <!-- SIGN IN -->
+  <main class="join" id="hostLogin" hidden>
+    <div>
       <h1>Host control</h1>
-      <span class="badge" id="phaseBadge">connecting…</span>
-      <span class="badge" id="countdown" style="display:none;">⏱</span>
+      <form id="loginForm" novalidate>
+        <h2>Host sign-in</h2>
+        <label for="hostUser">Username</label>
+        <input id="hostUser" autocomplete="username" aria-describedby="hostLoginError" />
+        <label for="hostPw">Password</label>
+        <input id="hostPw" type="password" autocomplete="current-password" aria-describedby="hostLoginError" />
+        <p class="error" id="hostLoginError" role="alert"></p>
+        <button type="submit" class="primary" id="hostLoginBtn">Enter</button>
+      </form>
+      <p class="aside-link">No account? Ask the super-admin to create one for you.</p>
     </div>
+    <svg class="join-sets" viewBox="0 0 316 206" aria-hidden="true"><use href="#setsArt" /></svg>
+  </main>
 
-    <div class="panel" id="roomPanel">
-      <div class="row" style="align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-        <div>
-          <div class="small muted">Game code — players enter this to join</div>
-          <div id="roomCode" style="font-size:2rem;font-weight:700;letter-spacing:0.12em;">····</div>
-        </div>
-        <div style="flex:1;min-width:220px;">
-          <div class="small muted">Share link</div>
-          <div class="row" style="gap:6px;">
-            <input class="text" id="roomLink" readonly style="flex:1;" />
-            <button class="btn secondary" id="copyLinkBtn">Copy</button>
+  <!-- PANEL -->
+  <main class="panel-page" id="hostApp" hidden>
+    <section class="room" aria-label="Share the game">
+      <p class="room-code">Game code <b id="roomCode"></b></p>
+      <div class="room-link">
+        <label for="roomLink">Share link</label>
+        <input id="roomLink" readonly />
+        <button type="button" class="small-btn" id="copyLinkBtn">Copy</button>
+      </div>
+      <a class="small-btn" id="bigScreenLink" href="/spectate.html" target="_blank" rel="noopener">Big screen<span class="sr"> (opens in a new tab)</span></a>
+    </section>
+
+    <div class="live-col">
+      <section class="now" aria-labelledby="phaseTitle">
+        <div class="now-main">
+          <h1 id="phaseTitle"></h1>
+          <p id="phaseHint"></p>
+          <div class="actions">
+            <button type="button" class="primary" id="mainBtn"></button>
+            <button type="button" class="small-btn" id="redrawBtn" hidden>Redraw teams</button>
+            <button type="button" class="small-btn" id="newTeamsBtn" hidden>New match…</button>
           </div>
+          <p class="error" id="hostError" role="alert"></p>
         </div>
-        <a class="btn ghost" id="bigScreenLink" href="/spectate.html" target="_blank" rel="noopener">Big screen</a>
-        <button class="btn ghost" id="closeRoomBtn">Close game</button>
-        <button class="btn ghost" id="signOutBtn">Sign out</button>
-      </div>
+        <div class="now-teams" id="scoreboard">
+        <ul class="team-list">
+          <li id="rowA">
+            <svg class="chip-set" viewBox="0 0 40 40" aria-hidden="true"><circle class="fill" cx="20" cy="20" r="17" fill="url(#patA)" /><circle class="case" cx="20" cy="20" r="16.5" /><circle class="edge" cx="20" cy="20" r="16.5" /></svg>
+            <span class="who"><b id="nameA">A</b><span id="statusA"></span></span>
+            <span class="pts"><span class="sr">Score </span><span id="ptsA">0</span></span>
+          </li>
+          <li id="rowB">
+            <svg class="chip-set" viewBox="0 0 40 40" aria-hidden="true"><circle class="fill" cx="20" cy="20" r="17" fill="url(#patB)" /><circle class="case" cx="20" cy="20" r="16.5" /><circle class="edge" cx="20" cy="20" r="16.5" /></svg>
+            <span class="who"><b id="nameB">B</b><span id="statusB"></span></span>
+            <span class="pts"><span class="sr">Score </span><span id="ptsB">0</span></span>
+          </li>
+        </ul>
+          <p class="time"><span class="clock" id="timeLabel" hidden>Time left <b id="countdown"></b></span><span id="target"></span></p>
+        </div>
+      </section>
+
+      <div id="winner" hidden></div>
+
+      <section class="block" id="qpanel" aria-labelledby="qtext" hidden>
+        <p class="meta" id="qmeta"></p>
+        <h2 class="question" id="qtext"></h2>
+        <ul class="answers" id="qoptions" role="list"></ul>
+        <p class="result" id="why" hidden></p>
+      </section>
+
+      <section class="block" aria-labelledby="playersTitle">
+        <h2 id="playersTitle">Players (<span id="pcount">0</span>)</h2>
+        <p id="noPlayers">Nobody has joined yet.</p>
+        <div class="roster">
+          <div id="rosterNoneWrap"><h3 id="rosterNoneTitle">Not in a team</h3><ul class="names" id="rosterNone"></ul></div>
+          <div id="rosterAWrap"><h3 id="rosterATitle"></h3><ul class="names" id="rosterA"></ul></div>
+          <div id="rosterBWrap"><h3 id="rosterBTitle"></h3><ul class="names" id="rosterB"></ul></div>
+        </div>
+      </section>
+
+      <section class="block recap" id="recapPanel" hidden></section>
     </div>
 
-    <div class="panel">
-      <div class="score">
-        <div class="team A">
-          <div class="name" id="nameA">Team A</div>
-          <div class="pts" id="ptsA">0</div>
-          <div class="small muted">voted <span class="dot" id="dotA"></span></div>
-        </div>
-        <div class="vs">vs</div>
-        <div class="team B">
-          <div class="name" id="nameB">Team B</div>
-          <div class="pts" id="ptsB">0</div>
-          <div class="small muted">voted <span class="dot" id="dotB"></span></div>
-        </div>
-      </div>
-      <div class="spacer"></div>
-      <p class="small muted center">
-        Question #<span id="qnum">0</span> this match ·
-        first to <span id="winscore">3</span> (and ahead) wins ·
-        <span id="used">0</span>/<span id="total">60</span> used in this set
-      </p>
-    </div>
+    <div class="setup-col">
+      <section class="block" aria-labelledby="setTitle">
+        <h2 id="setTitle">Questions</h2>
+        <label for="stackSelect">Question set</label>
+        <select id="stackSelect" aria-describedby="stackCount stackNote"></select>
+        <p class="hint"><span id="stackCount"></span> <span id="stackDesc"></span></p>
+        <fieldset aria-describedby="stackNote">
+          <legend>Difficulty</legend>
+          <label class="check"><input type="checkbox" id="tierMedium" checked /> medium <span id="cntMedium"></span></label>
+          <label class="check"><input type="checkbox" id="tierHard" checked /> hard <span id="cntHard"></span></label>
+          <label class="check"><input type="checkbox" id="tierPro" checked /> pro <span id="cntPro"></span></label>
+        </fieldset>
+        <p class="note" id="stackNote" hidden>Changes apply from the next question.</p>
+      </section>
 
-    <!-- Question set -->
-    <div class="panel" id="stackPanel">
-      <h2>Question set</h2>
-      <div class="row" style="align-items:center;">
-        <select class="text" id="stackSelect" style="max-width:340px;"></select>
-        <span class="small muted" id="stackCount"></span>
-        <span class="small" id="stackNote" style="color:var(--gold);"></span>
-      </div>
-      <div class="row" style="margin-top:10px;align-items:center;gap:14px;">
-        <span class="small muted">Difficulty:</span>
-        <label class="small tiertoggle"><input type="checkbox" id="tierMedium" checked /> medium <span class="muted" id="cntMedium"></span></label>
-        <label class="small tiertoggle"><input type="checkbox" id="tierHard" checked /> hard <span class="muted" id="cntHard"></span></label>
-        <label class="small tiertoggle"><input type="checkbox" id="tierPro" checked /> pro <span class="muted" id="cntPro"></span></label>
-        <span class="small" id="tierNote" style="color:var(--gold);"></span>
-      </div>
-      <p class="small muted" id="stackDesc" style="margin-top:8px;"></p>
-    </div>
+      <section class="block" aria-labelledby="rulesTitle">
+        <h2 id="rulesTitle">Match settings</h2>
+        <form class="field" id="winForm" novalidate>
+          <label for="winInput">Points to win (1–20)</label>
+          <input id="winInput" type="number" min="1" max="20" step="1" aria-describedby="winNote" />
+          <button type="submit" class="small-btn" id="winBtn">Set target</button>
+          <p class="hint" id="winNote"></p>
+        </form>
+        <form class="field" id="timerForm" novalidate>
+          <label for="timerInput">Seconds per question (0–600, 0 = off)</label>
+          <input id="timerInput" type="number" min="0" max="600" step="5" aria-describedby="timerNote" />
+          <button type="submit" class="small-btn" id="timerBtn">Set timer</button>
+          <p class="hint" id="timerNote"></p>
+        </form>
+      </section>
 
-    <!-- Players / lobby -->
-    <div class="panel">
-      <h2>Players (<span id="pcount">0</span>)</h2>
-      <div id="roster" class="small"></div>
-      <div class="spacer"></div>
-      <div class="row">
-        <button class="btn" id="drawBtn">🎲 Draw teams</button>
-        <button class="btn secondary" id="redrawBtn">Redraw</button>
-      </div>
-      <div id="hostError" class="small" style="color:var(--red);margin-top:8px;"></div>
-    </div>
+      <section class="block" aria-labelledby="namesTitle">
+        <h2 id="namesTitle">Team names</h2>
+        <form id="namesForm" novalidate>
+          <div class="pair">
+            <div><label for="inA">Team A</label><input id="inA" maxlength="24" autocomplete="off" /></div>
+            <div><label for="inB">Team B</label><input id="inB" maxlength="24" autocomplete="off" /></div>
+          </div>
+          <div class="actions">
+            <button type="submit" class="small-btn" id="saveNames">Save names</button>
+            <button type="button" class="small-btn" id="reroll">Reroll funny names</button>
+          </div>
+        </form>
+      </section>
 
-    <!-- Question -->
-    <div class="panel" id="qpanel" style="display:none;">
-      <div class="qmeta"><span class="topic" id="qtopic"></span></div>
-      <div class="qtext" id="qtext"></div>
-      <div class="options" id="qoptions"></div>
-      <div id="revealBanner"></div>
-    </div>
+      <details class="block" id="pwPanel">
+        <summary>Change host password</summary>
+        <form id="pwForm" novalidate>
+          <label for="pwCurrent">Current password</label>
+          <input id="pwCurrent" type="password" autocomplete="current-password" aria-describedby="pwMsg" />
+          <label for="pwNext">New password (min 8 characters)</label>
+          <input id="pwNext" type="password" autocomplete="new-password" aria-describedby="pwMsg" />
+          <p id="pwMsg" role="status"></p>
+          <div class="actions"><button type="submit" class="small-btn" id="pwChangeBtn">Change password</button></div>
+          <p class="hint">Stored as a salted hash on the server. This session stays signed in; your other sessions have to sign in again.</p>
+        </form>
+      </details>
 
-    <!-- Match recap (gameover) -->
-    <div class="panel" id="recapPanel" style="display:none;"></div>
-
-    <!-- Host password -->
-    <div class="panel" id="pwPanel">
-      <h2>Host password</h2>
-      <div class="row" style="align-items:flex-end;">
-        <div style="flex:1;min-width:170px;">
-          <label class="small muted">Current password</label>
-          <input class="text" id="pwCurrent" type="password" autocomplete="current-password" />
+      <section class="block risky" aria-labelledby="riskyTitle">
+        <h2 id="riskyTitle">End or reset</h2>
+        <p class="hint">Each of these asks you to confirm first.</p>
+        <div class="actions" id="riskyActions">
+          <button type="button" class="small-btn risk" id="endBtn">End match…</button>
+          <button type="button" class="small-btn risk" id="resetBtn">New match…</button>
+          <button type="button" class="small-btn risk" id="histBtn"></button>
+          <button type="button" class="small-btn risk" id="closeRoomBtn">Close game…</button>
         </div>
-        <div style="flex:1;min-width:170px;">
-          <label class="small muted">New password (min 8 chars)</label>
-          <input class="text" id="pwNext" type="password" autocomplete="new-password" />
-        </div>
-        <button class="btn secondary" id="pwChangeBtn">Change password</button>
-      </div>
-      <div id="pwMsg" class="small" style="margin-top:8px;"></div>
-      <p class="small muted">Stored as a salted hash on the server. Applies to new host logins; this session stays signed in.</p>
+      </section>
     </div>
+  </main>
 
-    <!-- Team names -->
-    <div class="panel" id="namesPanel">
-      <h2>Team names</h2>
-      <div class="row" style="align-items:flex-end;">
-        <div style="flex:1;min-width:200px;">
-          <label class="small muted">Team A</label>
-          <input class="text" id="inA" />
-        </div>
-        <div style="flex:1;min-width:200px;">
-          <label class="small muted">Team B</label>
-          <input class="text" id="inB" />
-        </div>
-      </div>
-      <div class="spacer"></div>
-      <div class="row">
-        <button class="btn secondary" id="saveNames">Save names</button>
-        <button class="btn ghost" id="reroll">🎲 Reroll funny names</button>
-      </div>
-    </div>
-
-    <!-- Controls -->
-    <div class="panel">
-      <div class="row">
-        <button class="btn" id="startBtn" disabled>Start game</button>
-        <button class="btn secondary" id="revealBtn" disabled>Reveal answer</button>
-        <button class="btn secondary" id="nextBtn" disabled>Next question</button>
-        <button class="btn ghost" id="resetBtn">New match</button>
-        <button class="btn danger" id="endBtn" disabled>⏹ End match</button>
-      </div>
-      <div class="spacer"></div>
-      <div class="row" style="align-items:flex-end;">
-        <div>
-          <label class="small muted">Timer per question (seconds, 0 = off)</label>
-          <input class="text" id="timerInput" type="number" min="0" max="600" step="5" style="max-width:120px;" />
-        </div>
-        <button class="btn secondary" id="timerBtn">Set timer</button>
-        <span class="small muted" id="timerNote"></span>
-      </div>
-      <div class="spacer"></div>
-      <div class="row" style="align-items:flex-end;">
-        <div>
-          <label class="small muted">Questions to win (1-20)</label>
-          <input class="text" id="winInput" type="number" min="1" max="20" step="1" style="max-width:120px;" />
-        </div>
-        <button class="btn secondary" id="winBtn">Set target</button>
-        <span class="small muted" id="winNote"></span>
-      </div>
-      <div class="spacer"></div>
-      <div class="row">
-        <button class="btn ghost" id="histBtn">Reset question history (M/60)</button>
-      </div>
-      <p class="small muted">Answer reveals automatically once both teams vote. “New match” keeps players and the question history; “Reset question history” lets used questions appear again.</p>
-    </div>
+  <!-- Moved next to the button that asked. -->
+  <div class="ask" id="ask" role="group" aria-labelledby="askText" hidden>
+    <p id="askText"></p>
+    <div class="actions">
+      <button type="button" class="small-btn" id="askNo" aria-describedby="askText">Cancel</button>
+      <button type="button" class="small-btn risk-yes" id="askYes"></button>
     </div>
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="/recap.js"></script>
+  <script src="/teams.js"></script>
   <script src="/hostapp.js"></script>
 </body>
 </html>

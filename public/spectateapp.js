@@ -208,52 +208,10 @@ function renderQuestion(s, q) {
     'data-short',
     q.options.every((o) => o.length <= 40)
   );
-  list.replaceChildren(...q.options.map((opt, i) => answer(s, q, opt, i)));
+  list.replaceChildren(...q.options.map((opt, i) => teamsUi.answer(s, q, opt, i)));
 
   show('why', q.revealed && !!q.explanation);
   setText('why', q.explanation || '');
-}
-
-function answer(s, q, opt, i) {
-  const li = document.createElement('li');
-  li.className = 'answer';
-  li.append(span('key', KEYS[i]), span('txt', opt));
-  if (!q.revealed) return li;
-
-  const correct = i === q.correct;
-  const by = ['A', 'B'].filter((t) => q.votes[t] === i);
-  li.classList.add(correct ? 'correct' : by.length ? 'wrong' : 'plain');
-  const tags = by.map((t) => [correct ? null : 'i-cross', s.teams[t].name + ' chose this']);
-  if (correct) tags.unshift(['i-tick', 'Correct answer']);
-  if (tags.length) {
-    const box = span('tags', '');
-    tags.forEach(([icon, text]) => {
-      const tag = span('tag', '');
-      if (icon) tag.append(svgIcon(icon));
-      tag.append(text);
-      box.append(tag);
-    });
-    li.append(box);
-  }
-  return li;
-}
-
-function span(cls, text) {
-  const el = document.createElement('span');
-  el.className = cls;
-  el.textContent = text;
-  return el;
-}
-
-function svgIcon(id) {
-  const NS = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('class', 'icon');
-  svg.setAttribute('aria-hidden', 'true');
-  const use = document.createElementNS(NS, 'use');
-  use.setAttribute('href', '#' + id);
-  svg.append(use);
-  return svg;
 }
 
 // ---- Final result and recap ----

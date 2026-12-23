@@ -11,10 +11,6 @@
 .join-code b { font-size: 1.6em; }
 .draw { display: grid; gap: 1.5rem; margin-top: 1.5rem; }
 .steps { display: flex; flex-wrap: wrap; gap: 0.75em; margin-top: 1.25rem; }
-/* The box is always there, so nothing moves when it appears. */
-.clock b { display: inline-block; border: 0.1em solid transparent; border-radius: 0.3em; padding: 0 0.2em; line-height: 1.2; }
-.clock.soon b { border-color: var(--ink); background: var(--paper); }
-
 #barJoin[hidden] + .bar-btn { margin-left: auto; }
 
 @media (min-width: 60rem) and (min-height: 30rem) {

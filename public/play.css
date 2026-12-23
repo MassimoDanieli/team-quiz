@@ -224,6 +224,9 @@ label.answer:has(:focus-visible) { outline: 4px solid var(--ink); outline-offset
 .time { border-top: 2px solid var(--ink); padding-top: 0.625rem; }
 .time > span { display: block; }
 .time b { font-variant-numeric: tabular-nums; margin-left: 0.25em; }
+/* The box is always there, so nothing moves when it appears. */
+.clock b { display: inline-block; border: 0.1em solid transparent; border-radius: 0.3em; padding: 0 0.2em; line-height: 1.2; }
+.clock.soon b { border-color: var(--ink); background: var(--paper); }
 @media (min-width: 32rem) and (max-width: 68.74rem) {
   .team-list { display: grid; grid-template-columns: 1fr 1fr; gap: 0 2rem; }
   .time { display: flex; justify-content: space-between; }

@@ -1,6 +1,6 @@
 'use strict';
 // Shared by the player screen, the big screen and the host panel: the two team
-// circles, the team list, the win rule and the winner block.
+// circles, the team list, the answer cards, the win rule and the winner block.
 /* eslint-disable no-unused-vars */
 const teamsUi = (() => {
   const KEYS = ['A', 'B', 'C', 'D'];
@@ -87,5 +87,44 @@ const teamsUi = (() => {
     box.replaceChildren(block);
   }
 
-  return { renderTeams, renderWinner, winRule, plural };
+  // One answer card. After the reveal it says who chose it; before, only the
+  // host's copy of the state carries q.correct, so only the host sees the tick.
+  function answer(s, q, opt, i) {
+    const li = el('li', 'answer');
+    li.append(el('span', 'key', KEYS[i]), el('span', 'txt', opt));
+    const correct = i === q.correct;
+    const tags = [];
+    if (q.revealed) {
+      const by = ['A', 'B'].filter((t) => q.votes[t] === i);
+      li.classList.add(correct ? 'correct' : by.length ? 'wrong' : 'plain');
+      if (correct) tags.push(['i-tick', 'Correct answer']);
+      by.forEach((t) => tags.push([correct ? null : 'i-cross', s.teams[t].name + ' chose this']));
+    } else if (correct) {
+      li.classList.add('correct');
+      tags.push(['i-tick', 'Correct, only you see this']);
+    }
+    if (!tags.length) return li;
+    const box = el('span', 'tags');
+    tags.forEach(([icon, text]) => {
+      const tag = el('span', 'tag');
+      if (icon) tag.append(svgIcon(icon));
+      tag.append(text);
+      box.append(tag);
+    });
+    li.append(box);
+    return li;
+  }
+
+  function svgIcon(id) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'icon');
+    svg.setAttribute('aria-hidden', 'true');
+    const use = document.createElementNS(NS, 'use');
+    use.setAttribute('href', '#' + id);
+    svg.append(use);
+    return svg;
+  }
+
+  return { renderTeams, renderWinner, answer, winRule, plural };
 })();

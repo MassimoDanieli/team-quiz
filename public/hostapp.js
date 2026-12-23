@@ -1,407 +1,469 @@
 'use strict';
 const socket = io();
-const KEYS = ['A', 'B', 'C', 'D'];
 
-let hostUser = sessionStorage.getItem('quizHostUser') || '';
 let hostToken = sessionStorage.getItem('quizHostToken') || '';
-let authed = false;
-let roomCode = sessionStorage.getItem('quizHostRoom') || '';
+let prev = null; // last state, to work out what changed
+let phaseAt = 0; // when the phase last changed
+let pwPending = false;
 
-function attemptJoin() {
-  if (hostToken) {
-    socket.emit('admin:resume', { token: hostToken });
-  } else {
-    document.getElementById('hostLogin').style.display = 'block';
-  }
+const $ = (id) => document.getElementById(id);
+const show = (id, on) => ($(id).hidden = !on);
+function setText(id, text) {
+  if ($(id).textContent !== text) $(id).textContent = text;
+}
+function announce(text) {
+  $('live').textContent = text;
 }
 
-attemptJoin();
+// ---- Signing in ----
+if (!hostToken) show('hostLogin', true);
 
 socket.on('connect', () => {
-  if (hostToken) attemptJoin();
+  if (!$('conn').hidden) {
+    show('conn', false);
+    announce('Connected again.');
+  }
+  if (hostToken) socket.emit('admin:resume', { token: hostToken });
 });
 
-socket.on('adminAuthOk', ({ code, username, token } = {}) => {
-  authed = true;
-  if (username) {
-    hostUser = username;
-    sessionStorage.setItem('quizHostUser', username);
-  }
+socket.on('disconnect', () => {
+  if ($('hostApp').hidden) return;
+  show('conn', true);
+  announce('Connection lost. Reconnecting.');
+});
+
+socket.on('adminAuthOk', ({ code, token } = {}) => {
   if (token) {
     hostToken = token;
     sessionStorage.setItem('quizHostToken', token);
   }
   if (code) {
-    roomCode = code;
-    sessionStorage.setItem('quizHostRoom', code);
-    document.getElementById('roomCode').textContent = code;
-    const link = location.origin + '/?room=' + code;
-    document.getElementById('roomLink').value = link;
-    document.getElementById('bigScreenLink').href = '/spectate.html?room=' + code;
+    setText('roomCode', code);
+    $('roomLink').value = location.origin + '/?room=' + code;
+    $('bigScreenLink').href = '/spectate.html?room=' + code;
   }
-  document.getElementById('hostLogin').style.display = 'none';
-  document.getElementById('hostApp').style.display = 'block';
+  $('hostPw').value = '';
+  show('hostLogin', false);
+  show('hostApp', true);
+  show('signOutBtn', true);
 });
 
-// If the room vanished (server restart, idle sweep, or we closed it), reset cleanly.
-socket.on('roomClosed', () => {
-  sessionStorage.removeItem('quizHostRoom');
-  roomCode = '';
-  location.reload();
-});
+function forgetSession() {
+  hostToken = '';
+  sessionStorage.removeItem('quizHostToken');
+}
+
+// If the room vanished (server restart, idle sweep), start again cleanly.
+socket.on('roomClosed', () => location.reload());
+
 socket.on('adminAuthError', ({ reason }) => {
-  authed = false;
-  hostToken = '';
-  sessionStorage.removeItem('quizHostToken');
-  sessionStorage.removeItem('quizHostRoom');
-  roomCode = '';
-  document.getElementById('hostApp').style.display = 'none';
-  document.getElementById('hostLogin').style.display = 'block';
-  document.getElementById('hostLoginError').textContent = reason || 'Sign-in failed';
+  forgetSession();
+  prev = null;
+  show('hostApp', false);
+  show('signOutBtn', false);
+  show('conn', false);
+  show('hostLogin', true);
+  setText('hostLoginError', reason || 'Sign-in failed');
 });
 
-document.getElementById('copyLinkBtn').onclick = () => {
-  const el = document.getElementById('roomLink');
-  el.select();
-  navigator.clipboard && navigator.clipboard.writeText(el.value);
-  document.getElementById('copyLinkBtn').textContent = 'Copied';
-  setTimeout(() => (document.getElementById('copyLinkBtn').textContent = 'Copy'), 1500);
-};
-document.getElementById('closeRoomBtn').onclick = () => {
-  if (confirm('Close this game for everyone? Players will be disconnected.')) {
-    socket.emit('host:closeRoom');
-    sessionStorage.removeItem('quizHostRoom');
-    roomCode = '';
-    location.reload();
-  }
-};
-document.getElementById('signOutBtn').onclick = () => {
-  socket.emit('admin:logout');
-  hostToken = '';
-  sessionStorage.removeItem('quizHostToken');
-  sessionStorage.removeItem('quizHostRoom');
-  location.reload();
-};
-
-function doHostLogin() {
-  const u = document.getElementById('hostUser').value.trim();
-  const v = document.getElementById('hostPw').value;
-  if (!u || !v) {
-    document.getElementById('hostLoginError').textContent = 'Enter your username and password.';
+$('loginForm').onsubmit = (e) => {
+  e.preventDefault();
+  const username = $('hostUser').value.trim();
+  const password = $('hostPw').value;
+  if (!username || !password) {
+    setText('hostLoginError', 'Enter your username and password.');
+    $(username ? 'hostPw' : 'hostUser').focus();
     return;
   }
-  hostUser = u;
-  sessionStorage.setItem('quizHostUser', u);
-  document.getElementById('hostLoginError').textContent = '';
-  socket.emit('admin:login', { username: u, password: v });
+  setText('hostLoginError', '');
+  socket.emit('admin:login', { username, password });
+};
+
+$('signOutBtn').onclick = () => {
+  socket.emit('admin:logout');
+  forgetSession();
+  location.reload();
+};
+
+$('copyLinkBtn').onclick = () => {
+  $('roomLink').select();
+  if (navigator.clipboard) navigator.clipboard.writeText($('roomLink').value).catch(() => {});
+  setText('copyLinkBtn', 'Copied');
+  setTimeout(() => setText('copyLinkBtn', 'Copy'), 1500);
+};
+
+// ---- The main action ---- one button, one place, one step per phase.
+const enough = (s) => s.players.length >= 2;
+const STEPS = {
+  login: {
+    title: () => 'Waiting for players',
+    label: 'Draw teams',
+    event: 'host:drawTeams',
+    ready: enough,
+    hint: (s) =>
+      enough(s)
+        ? 'Draw teams once everyone has joined.'
+        : 'Share the game code. You need at least 2 players to draw teams.'
+  },
+  ready: {
+    title: () => 'Teams are set',
+    label: 'Start game',
+    event: 'host:start',
+    hint: () => 'Players can see their team. If someone joined late, redraw first.'
+  },
+  question: {
+    title: (s) => 'Question ' + s.questionNumber,
+    label: 'Reveal answer',
+    event: 'host:reveal',
+    hint: (s) => {
+      const open = ['A', 'B'].filter((t) => !s.votes[t]).map((t) => s.teams[t].name);
+      return (
+        'Waiting for ' +
+        open.join(' and ') +
+        '. The answer shows by itself once both teams lock in' +
+        (s.deadline ? ' or time runs out.' : '.')
+      );
+    }
+  },
+  reveal: {
+    title: (s) => 'Question ' + s.questionNumber + ', answer',
+    label: 'Next question',
+    event: 'host:next',
+    hint: () => 'Read out the explanation, then move on.'
+  },
+  gameover: {
+    title: () => 'Match over',
+    label: 'Play again (same teams)',
+    event: 'host:start',
+    hint: () => 'Or start a new match to draw new teams.'
+  }
+};
+
+function renderStep(s) {
+  const step = STEPS[s.phase];
+  const ready = !step.ready || step.ready(s);
+  setText('phaseTitle', step.title(s));
+  setText('phaseHint', step.hint(s));
+  setText('mainBtn', step.label);
+  $('mainBtn').setAttribute('aria-disabled', String(!ready));
+  show('redrawBtn', s.phase === 'ready');
+  show('newTeamsBtn', s.phase === 'gameover');
 }
-document.getElementById('hostLoginBtn').onclick = doHostLogin;
-document.getElementById('hostUser').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') doHostLogin();
+
+$('mainBtn').onclick = () => {
+  // The answer can reveal itself just as you click "Reveal answer": without
+  // this pause the click would land on "Next question" and skip a step.
+  if (!prev || Date.now() - phaseAt < 700) return;
+  if ($('mainBtn').getAttribute('aria-disabled') === 'true') return;
+  socket.emit(STEPS[prev.phase].event);
+};
+$('mainBtn').addEventListener('keydown', (e) => {
+  if (e.repeat) e.preventDefault(); // a held Enter key must not run through the match
 });
-document.getElementById('hostPw').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') doHostLogin();
+$('redrawBtn').onclick = () => socket.emit('host:drawTeams');
+
+// ---- Actions that end or erase something ---- always confirmed in place.
+const RISKY = {
+  endBtn: {
+    text: 'End the match now? The leading team wins, or it’s a tie if the scores are level. A question still open doesn’t count.',
+    yes: 'End match',
+    run: () => socket.emit('host:endMatch')
+  },
+  resetBtn: {
+    text: 'Start a new match? Players stay, scores and teams reset, question history is kept.',
+    yes: 'Start new match',
+    run: () => socket.emit('host:reset')
+  },
+  histBtn: {
+    text: 'Reset the question history of this set? Used questions will be able to appear again.',
+    yes: 'Reset history',
+    run: () => socket.emit('host:resetHistory')
+  },
+  closeRoomBtn: {
+    text: 'Close this game for everyone? Players will be disconnected, and you’ll get a new game code.',
+    yes: 'Close game',
+    run: () => {
+      socket.emit('host:closeRoom');
+      location.reload();
+    }
+  }
+};
+RISKY.newTeamsBtn = RISKY.resetBtn;
+
+let asking = null; // id of the button that asked
+function closeAsk(refocus) {
+  if (!asking) return;
+  const from = $(asking);
+  asking = null;
+  show('ask', false);
+  if (refocus && !from.disabled && from.getClientRects().length) from.focus();
+}
+Object.keys(RISKY).forEach((id) => {
+  $(id).onclick = () => {
+    if (asking === id) return closeAsk(true);
+    asking = id;
+    setText('askText', RISKY[id].text);
+    setText('askYes', RISKY[id].yes);
+    $(id).closest('.actions').after($('ask'));
+    show('ask', true);
+    $('ask').scrollIntoView({ block: 'nearest' });
+    $('askNo').focus();
+  };
+});
+$('askNo').onclick = () => closeAsk(true);
+$('askYes').onclick = () => {
+  const { run } = RISKY[asking];
+  closeAsk(true);
+  run();
+};
+$('ask').addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeAsk(true);
 });
 
+// ---- Rendering ----
 socket.on('state', render);
+
+let errorTimer = null;
 socket.on('hostError', ({ reason }) => {
-  const e = document.getElementById('hostError');
-  e.textContent = reason || 'Error';
-  setTimeout(() => {
-    e.textContent = '';
-  }, 3000);
+  if (pwPending) {
+    pwMessage(reason || 'Could not change the password.', true);
+    return;
+  }
+  setText('hostError', reason || 'Something went wrong.');
+  clearTimeout(errorTimer);
+  errorTimer = setTimeout(() => setText('hostError', ''), 6000);
 });
 
 function render(s) {
-  document.getElementById('phaseBadge').textContent = s.phase;
-  document.getElementById('nameA').textContent = s.teams.A.name;
-  document.getElementById('nameB').textContent = s.teams.B.name;
-  document.getElementById('ptsA').textContent = s.teams.A.score;
-  document.getElementById('ptsB').textContent = s.teams.B.score;
-  document.getElementById('qnum').textContent = s.questionNumber;
-  document.getElementById('winscore').textContent = s.winScore;
-  document.getElementById('used').textContent = s.usedCount;
-  document.getElementById('total').textContent = s.totalQuestions;
-  document.getElementById('dotA').className = 'dot' + (s.votes.A ? ' voted' : '');
-  document.getElementById('dotB').className = 'dot' + (s.votes.B ? ' voted' : '');
-  document.getElementById('histBtn').textContent =
-    'Reset question history (' + s.usedCount + '/' + s.totalQuestions + ')';
-
-  // question set selector — editable any time; mid-game it applies from the next question
-  const sel = document.getElementById('stackSelect');
-  const cur = s.stackId;
-  const wantOpts = (s.stacks || []).map((st) => st.id).join(',');
-  if (sel.dataset.opts !== wantOpts) {
-    sel.innerHTML = (s.stacks || [])
-      .map((st) => '<option value="' + st.id + '">' + escapeHtml(st.name) + '</option>')
-      .join('');
-    sel.dataset.opts = wantOpts;
+  const phaseChanged = !prev || prev.phase !== s.phase || prev.questionNumber !== s.questionNumber;
+  const over = s.phase === 'gameover';
+  const revealed = s.phase === 'reveal' && !!s.lastReveal;
+  if (phaseChanged) {
+    phaseAt = Date.now();
+    // What was being confirmed may no longer make sense.
+    if (asking === 'endBtn' || asking === 'newTeamsBtn') closeAsk(false);
+    setText('hostError', '');
   }
-  if (document.activeElement !== sel) sel.value = cur;
-  sel.disabled = false;
-  const curStack = (s.stacks || []).find((st) => st.id === cur);
-  if (curStack) {
-    document.getElementById('stackCount').textContent =
-      curStack.used + '/' + curStack.total + ' used';
-    document.getElementById('stackDesc').textContent = curStack.description || '';
+
+  let q = null;
+  if (revealed || s.phase === 'question') {
+    q = {
+      ...s.current,
+      revealed,
+      votes: s.teamVotes || {},
+      results: revealed ? s.lastReveal.results : null
+    };
   }
-  document.getElementById('stackPanel').style.display = 'block';
-  const pendingSwitch =
-    s.currentSetId &&
-    s.stackId !== s.currentSetId &&
-    (s.phase === 'question' || s.phase === 'reveal');
-  document.getElementById('stackNote').textContent = pendingSwitch
-    ? '→ takes effect from the next question'
-    : '';
-  document.getElementById('timerInput').placeholder = s.timerSeconds;
-  document.getElementById('timerNote').textContent =
-    s.timerSeconds > 0
-      ? 'Current: ' + s.timerSeconds + 's (applies from next question)'
-      : 'Current: off';
 
-  // target score — locked once the match is under way
-  const winInput = document.getElementById('winInput');
-  const winBtn = document.getElementById('winBtn');
-  const winEditable = s.phase === 'login' || s.phase === 'ready';
-  winInput.placeholder = s.winScore;
-  winInput.disabled = !winEditable;
-  winBtn.disabled = !winEditable;
-  document.getElementById('winNote').textContent = winEditable
-    ? 'Current: first to ' + s.winScore + ' (and ahead)'
-    : 'Current: ' + s.winScore + ' — locked until the next match';
+  renderStep(s);
+  teamsUi.renderTeams(s, q);
+  show('scoreboard', !over); // the winner block has the names and the score
+  $('scoreboard').parentElement.toggleAttribute('data-over', over);
+  setText('target', teamsUi.winRule(s));
+  updateCountdown(s.phase === 'question' ? s.deadline : null);
 
-  // difficulty toggles + per-tier counts for the selected set
-  const tiers = s.difficulty || ['medium', 'hard', 'pro'];
+  show('qpanel', !!q);
+  if (q) renderQuestion(s, q);
+  renderRoster(s);
+  renderSettings(s);
+
+  show('winner', over);
+  show('recapPanel', over);
+  if (over) {
+    teamsUi.renderWinner(s, $('winner'), 'h2');
+    if (phaseChanged) renderRecap(s, $('recapPanel'));
+  }
+
+  announceChanges(s, phaseChanged);
+  prev = s;
+}
+
+function renderQuestion(s, q) {
+  setText('qmeta', [q.topic, q.difficulty].filter(Boolean).join(' · '));
+  setText('qtext', q.text);
+  $('qtext').toggleAttribute('data-done', q.revealed);
+  const list = $('qoptions');
+  list.classList.toggle('revealed', q.revealed);
+  list.replaceChildren(...q.options.map((opt, i) => teamsUi.answer(s, q, opt, i)));
+  show('why', q.revealed && !!q.explanation);
+  setText('why', q.explanation || '');
+}
+
+function renderRoster(s) {
+  setText('pcount', String(s.players.length));
+  show('noPlayers', !s.players.length);
+  const drawn = s.phase !== 'login';
   [
-    ['tierMedium', 'medium'],
-    ['tierHard', 'hard'],
-    ['tierPro', 'pro']
-  ].forEach(([id, t]) => {
-    const cb = document.getElementById(id);
-    if (document.activeElement !== cb) cb.checked = tiers.includes(t);
+    ['None', (p) => !p.team, !drawn ? 'In the lobby' : 'Not in a team until the next draw'],
+    ['A', (p) => p.team === 'A', s.teams.A.name],
+    ['B', (p) => p.team === 'B', s.teams.B.name]
+  ].forEach(([key, belongs, title]) => {
+    const members = s.players.filter(belongs);
+    show('roster' + key + 'Wrap', key === 'None' ? members.length > 0 : drawn);
+    setText('roster' + key + 'Title', title + ' (' + members.length + ')');
+    $('roster' + key).replaceChildren(
+      ...members.map((p) => {
+        const li = document.createElement('li');
+        li.textContent = p.name;
+        return li;
+      })
+    );
   });
-  if (curStack && curStack.tiers) {
-    document.getElementById('cntMedium').textContent = '(' + curStack.tiers.medium + ')';
-    document.getElementById('cntHard').textContent = '(' + curStack.tiers.hard + ')';
-    document.getElementById('cntPro').textContent = '(' + curStack.tiers.pro + ')';
-  }
+}
+
+function renderSettings(s) {
   const midGame = s.phase === 'question' || s.phase === 'reveal';
-  document.getElementById('tierNote').textContent = midGame
-    ? '→ applies from the next question'
-    : '';
+  const early = s.phase === 'login' || s.phase === 'ready';
 
-  // roster
-  document.getElementById('pcount').textContent = s.players.length;
-  const lobby = s.players.filter((p) => !p.team).map((p) => escapeHtml(p.name));
-  const a = s.players.filter((p) => p.team === 'A').map((p) => escapeHtml(p.name));
-  const b = s.players.filter((p) => p.team === 'B').map((p) => escapeHtml(p.name));
-  document.getElementById('roster').innerHTML =
-    (lobby.length ? '<div class="muted">Unassigned: ' + lobby.join(', ') + '</div>' : '') +
-    '<div style="margin-top:6px;"><b style="color:var(--teamA)">' +
-    escapeHtml(s.teams.A.name) +
-    ':</b> ' +
-    (a.join(', ') || '<span class="muted">—</span>') +
-    '</div>' +
-    '<div><b style="color:var(--teamB)">' +
-    escapeHtml(s.teams.B.name) +
-    ':</b> ' +
-    (b.join(', ') || '<span class="muted">—</span>') +
-    '</div>';
-
-  // lobby inputs
-  if (document.activeElement.id !== 'inA') document.getElementById('inA').value = s.teams.A.name;
-  if (document.activeElement.id !== 'inB') document.getElementById('inB').value = s.teams.B.name;
-
-  // buttons
-  const canDraw = s.phase === 'login' || s.phase === 'ready';
-  document.getElementById('drawBtn').disabled = !canDraw;
-  document.getElementById('redrawBtn').disabled = !canDraw;
-  document.getElementById('startBtn').disabled = !(s.phase === 'ready' || s.phase === 'gameover');
-  document.getElementById('startBtn').textContent =
-    s.phase === 'gameover' ? 'Play again (same teams)' : 'Start game';
-  document.getElementById('revealBtn').disabled = s.phase !== 'question';
-  document.getElementById('nextBtn').disabled = s.phase !== 'reveal';
-  const endBtn = document.getElementById('endBtn');
-  endBtn.disabled = !(s.phase === 'question' || s.phase === 'reveal');
-  if (endBtn.disabled) resetEndBtn();
-
-  // countdown
-  updateCountdown(s.deadline, s.phase);
-
-  // recap
-  renderRecap(s, document.getElementById('recapPanel'));
-
-  // question
-  const qp = document.getElementById('qpanel');
-  if (s.phase === 'gameover') {
-    qp.style.display = 'none';
-  } else if (s.current) {
-    qp.style.display = 'block';
-    document.getElementById('qtopic').textContent = s.current.topic;
-    document.getElementById('qtext').textContent = s.current.text;
-    const wrap = document.getElementById('qoptions');
-    wrap.innerHTML = '';
-    s.current.options.forEach((opt, i) => {
-      const div = document.createElement('div');
-      div.className = 'opt';
-      if (typeof s.current.correct === 'number') {
-        if (s.phase === 'question' && i === s.current.correct) div.classList.add('selected');
-        if ((s.phase === 'reveal' || s.phase === 'gameover') && i === s.current.correct)
-          div.classList.add('correct');
-      }
-      div.innerHTML =
-        '<span class="key">' + KEYS[i] + '</span><span>' + escapeHtml(opt) + '</span>';
-      wrap.appendChild(div);
-    });
-    const rb = document.getElementById('revealBanner');
-    if (s.lastReveal) {
-      const tv = s.teamVotes || {};
-      rb.innerHTML =
-        '<div class="banner info">' +
-        teamLine(s.teams.A.name, tv.A, s.lastReveal.results.A) +
-        teamLine(s.teams.B.name, tv.B, s.lastReveal.results.B) +
-        '</div>';
-      if (s.current.explanation) {
-        rb.innerHTML +=
-          '<div class="banner why"><b>Why:</b> ' + escapeHtml(s.current.explanation) + '</div>';
-      }
-    } else rb.innerHTML = '';
-    if (s.phase === 'gameover' && s.winner) {
-      rb.innerHTML +=
-        '<div class="banner win">🏆 ' +
-        escapeHtml(s.teams[s.winner].name) +
-        ' wins the game!</div>';
-    }
-  } else {
-    qp.style.display = 'none';
+  // Question set and difficulty: editable any time, used from the next question.
+  const sel = $('stackSelect');
+  const ids = s.stacks.map((st) => st.id).join(',');
+  if (sel.dataset.ids !== ids) {
+    sel.replaceChildren(...s.stacks.map((st) => new Option(st.name, st.id)));
+    sel.dataset.ids = ids;
   }
-}
+  if (document.activeElement !== sel) sel.value = s.stackId;
+  const set = s.stacks.find((st) => st.id === s.stackId);
+  setText('stackCount', set ? set.used + ' of ' + set.total + ' used.' : '');
+  setText('stackDesc', (set && set.description) || '');
+  show('stackNote', midGame);
+  [
+    ['Medium', 'medium'],
+    ['Hard', 'hard'],
+    ['Pro', 'pro']
+  ].forEach(([key, tier]) => {
+    const box = $('tier' + key);
+    if (document.activeElement !== box) box.checked = s.difficulty.includes(tier);
+    setText('cnt' + key, set && set.tiers ? '(' + set.tiers[tier] + ')' : '');
+  });
 
-function teamLine(name, vote, ok) {
-  const v = typeof vote === 'number' ? KEYS[vote] : '—';
-  const flag = ok ? '<span class="flag ok">+1</span>' : '<span class="flag no">0</span>';
-  return '<div>' + escapeHtml(name) + ': voted <b>' + v + '</b> ' + flag + '</div>';
-}
-function escapeHtml(str) {
-  return String(str).replace(
-    /[&<>"]/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]
+  // The target is locked while a match is under way.
+  $('winInput').disabled = $('winBtn').disabled = !early;
+  $('winInput').placeholder = s.winScore;
+  setText(
+    'winNote',
+    'Now: ' + teamsUi.plural(s.winScore, 'point') + (early ? '.' : '. Locked until the next match.')
   );
+  $('timerInput').placeholder = s.timerSeconds;
+  setText(
+    'timerNote',
+    'Now: ' +
+      (s.timerSeconds ? teamsUi.plural(s.timerSeconds, 'second') : 'off') +
+      (midGame ? '. Changes apply from the next question.' : '.')
+  );
+
+  // Refresh a name only when the server's copy changes, so an unsaved edit in
+  // one field survives an update that arrives while you type in the other.
+  ['A', 'B'].forEach((t) => {
+    if (!prev || prev.teams[t].name !== s.teams[t].name) $('in' + t).value = s.teams[t].name;
+  });
+  $('reroll').disabled = s.phase === 'question';
+
+  $('endBtn').disabled = !midGame;
+  setText('histBtn', 'Reset question history (' + s.usedCount + '/' + s.totalQuestions + ' used)…');
 }
 
-// Two-step End match: first click arms, second confirms (4s window).
-let endArmed = null;
-function resetEndBtn() {
-  const b = document.getElementById('endBtn');
-  if (endArmed) {
-    clearTimeout(endArmed);
-    endArmed = null;
-  }
-  b.textContent = '⏹ End match';
-  b.classList.remove('armed');
-}
-document.getElementById('endBtn').onclick = () => {
-  const b = document.getElementById('endBtn');
-  if (endArmed) {
-    resetEndBtn();
-    socket.emit('host:endMatch');
+function announceChanges(s, phaseChanged) {
+  if (!prev) return;
+  if (phaseChanged) {
+    announce(STEPS[s.phase].title(s) + '. ' + (s.phase === 'gameover' ? resultText(s) : ''));
     return;
   }
-  b.textContent = 'Confirm end? Leader wins, or tie';
-  b.classList.add('armed');
-  endArmed = setTimeout(resetEndBtn, 4000);
-};
-function emitTiers(changed) {
-  const tiers = [];
-  if (document.getElementById('tierMedium').checked) tiers.push('medium');
-  if (document.getElementById('tierHard').checked) tiers.push('hard');
-  if (document.getElementById('tierPro').checked) tiers.push('pro');
-  if (tiers.length === 0) {
-    changed.checked = true;
-    return;
-  } // at least one tier
-  socket.emit('host:setDifficulty', { tiers });
+  const locked = ['A', 'B'].filter((t) => s.phase === 'question' && s.votes[t] && !prev.votes[t]);
+  if (locked.length) announce('Locked in: ' + locked.map((t) => s.teams[t].name).join(', ') + '.');
 }
-['tierMedium', 'tierHard', 'tierPro'].forEach((id) => {
-  document.getElementById(id).onchange = (e) => emitTiers(e.target);
+function resultText(s) {
+  return s.winner ? 'Winner: ' + s.teams[s.winner].name + '.' : 'It’s a tie.';
+}
+
+// ---- Clock ----
+let cdTimer = null;
+let cdDeadline = null;
+function updateCountdown(deadline) {
+  cdDeadline = deadline;
+  show('timeLabel', !!deadline);
+  clearInterval(cdTimer);
+  if (!deadline) return;
+  tick();
+  cdTimer = setInterval(tick, 250);
+}
+function tick() {
+  const left = Math.max(0, Math.ceil((cdDeadline - Date.now()) / 1000));
+  setText('countdown', Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'));
+  $('timeLabel').classList.toggle('soon', left <= 10);
+}
+
+// ---- Settings ----
+$('stackSelect').onchange = (e) => socket.emit('host:setStack', { stackId: e.target.value });
+
+const TIER_BOXES = { tierMedium: 'medium', tierHard: 'hard', tierPro: 'pro' };
+Object.keys(TIER_BOXES).forEach((id) => {
+  $(id).onchange = () => {
+    const tiers = Object.keys(TIER_BOXES).filter((b) => $(b).checked);
+    if (tiers.length) {
+      socket.emit('host:setDifficulty', { tiers: tiers.map((b) => TIER_BOXES[b]) });
+    } else {
+      $(id).checked = true; // at least one tier
+      announce('At least one difficulty has to stay on.');
+    }
+  };
 });
 
-document.getElementById('pwChangeBtn').onclick = () => {
-  const current = document.getElementById('pwCurrent').value;
-  const next = document.getElementById('pwNext').value;
-  const msg = document.getElementById('pwMsg');
+function numberForm(form, input, note, min, max, send) {
+  $(form).onsubmit = (e) => {
+    e.preventDefault();
+    const n = Number($(input).value);
+    const ok = $(input).value.trim() !== '' && Number.isInteger(n) && n >= min && n <= max;
+    $(input).setAttribute('aria-invalid', String(!ok));
+    if (!ok) {
+      setText(note, 'Enter a whole number from ' + min + ' to ' + max + '.');
+      $(input).focus();
+      return;
+    }
+    send(n);
+    $(input).value = ''; // the note and the placeholder show the new value
+  };
+}
+numberForm('winForm', 'winInput', 'winNote', 1, 20, (score) =>
+  socket.emit('host:setWinScore', { score })
+);
+numberForm('timerForm', 'timerInput', 'timerNote', 0, 600, (seconds) =>
+  socket.emit('host:setTimer', { seconds })
+);
+
+$('namesForm').onsubmit = (e) => {
+  e.preventDefault();
+  ['A', 'B'].forEach((team) => {
+    const name = $('in' + team).value;
+    if (name.trim()) socket.emit('host:setName', { team, name });
+    else if (prev) $('in' + team).value = prev.teams[team].name;
+  });
+  announce('Team names saved.');
+};
+$('reroll').onclick = () => socket.emit('host:rerollNames');
+
+function pwMessage(text, bad) {
+  pwPending = false;
+  $('pwMsg').classList.toggle('bad', !!bad);
+  setText('pwMsg', text);
+}
+$('pwForm').onsubmit = (e) => {
+  e.preventDefault();
+  const next = $('pwNext').value;
   if (next.length < 8) {
-    msg.style.color = 'var(--red)';
-    msg.textContent = 'New password must be at least 8 characters.';
+    pwMessage('New password must be at least 8 characters.', true);
     return;
   }
-  msg.style.color = '';
-  msg.textContent = '';
-  socket.emit('admin:changePassword', { current, next });
+  pwMessage('', false);
+  pwPending = true;
+  socket.emit('admin:changePassword', { current: $('pwCurrent').value, next });
 };
 socket.on('passwordChanged', ({ token } = {}) => {
-  const msg = document.getElementById('pwMsg');
-  msg.style.color = 'var(--green)';
-  msg.textContent = 'Password changed.';
-  document.getElementById('pwCurrent').value = '';
-  document.getElementById('pwNext').value = '';
+  pwMessage('Password changed.', false);
+  $('pwCurrent').value = '';
+  $('pwNext').value = '';
   if (token) {
     hostToken = token;
     sessionStorage.setItem('quizHostToken', token);
   }
 });
-
-document.getElementById('timerBtn').onclick = () => {
-  const v = parseInt(document.getElementById('timerInput').value, 10);
-  if (Number.isInteger(v)) socket.emit('host:setTimer', { seconds: v });
-};
-
-document.getElementById('winBtn').onclick = () => {
-  const v = parseInt(document.getElementById('winInput').value, 10);
-  if (Number.isInteger(v)) socket.emit('host:setWinScore', { score: v });
-};
-
-// Local 1s countdown from the server deadline (epoch ms).
-let cdTimer = null,
-  cdDeadline = null;
-function updateCountdown(deadline, phase) {
-  const el = document.getElementById('countdown');
-  cdDeadline = phase === 'question' ? deadline : null;
-  if (!cdDeadline) {
-    el.style.display = 'none';
-    if (cdTimer) {
-      clearInterval(cdTimer);
-      cdTimer = null;
-    }
-    return;
-  }
-  el.style.display = 'inline-block';
-  const tick = () => {
-    const left = Math.max(0, Math.ceil((cdDeadline - Date.now()) / 1000));
-    el.textContent = '⏱ ' + left + 's';
-    el.style.color = left <= 10 ? 'var(--red)' : '';
-  };
-  tick();
-  if (!cdTimer) cdTimer = setInterval(tick, 1000);
-}
-
-document.getElementById('drawBtn').onclick = () => socket.emit('host:drawTeams');
-document.getElementById('stackSelect').onchange = (e) =>
-  socket.emit('host:setStack', { stackId: e.target.value });
-document.getElementById('redrawBtn').onclick = () => socket.emit('host:drawTeams');
-document.getElementById('startBtn').onclick = () => socket.emit('host:start');
-document.getElementById('revealBtn').onclick = () => socket.emit('host:reveal');
-document.getElementById('nextBtn').onclick = () => socket.emit('host:next');
-document.getElementById('resetBtn').onclick = () => {
-  if (confirm('Start a new match? Players stay, scores reset, question history is kept.'))
-    socket.emit('host:reset');
-};
-document.getElementById('histBtn').onclick = () => {
-  if (confirm('Reset the question history? Used questions will be able to appear again.'))
-    socket.emit('host:resetHistory');
-};
-document.getElementById('reroll').onclick = () => socket.emit('host:rerollNames');
-document.getElementById('saveNames').onclick = () => {
-  socket.emit('host:setName', { team: 'A', name: document.getElementById('inA').value });
-  socket.emit('host:setName', { team: 'B', name: document.getElementById('inB').value });
-};
