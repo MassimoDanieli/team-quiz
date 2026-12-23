@@ -15,7 +15,7 @@
 /* Technical overview */
 .badges { list-style: none; display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
 .doc .badges li { border: 2px solid var(--ink); border-radius: 2em; padding: 0 0.75rem; font-size: 1rem; }
-.toc { border-block: 2px solid var(--ink); columns: 2; column-gap: 2rem; padding: 0.75rem 0; margin-top: 1.5rem; }
+.toc { border-top: 2px solid var(--ink); columns: 2; column-gap: 2rem; padding: 0.75rem 0; margin-top: 1.5rem; }
 .toc a { display: block; padding: 0.25rem 0; }
 .doc h2[id] { border-top: 2px solid var(--ink); padding-top: 1rem; scroll-margin-top: 1rem; }
 .doc dt { font-weight: 700; margin-top: 1rem; }
