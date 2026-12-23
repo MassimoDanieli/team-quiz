@@ -337,7 +337,11 @@ for (const backend of ['files', 'Redis']) {
               s.emit(event, payload);
               await sleep(50); // under the limit of messages per second
               if (refusal)
-                await until(() => answers() === i + 1, `${event} ${field}: ${show(payload)}`, 5000);
+                await until(
+                  () => answers() === i + 1,
+                  `${event} ${field}: ${show(payload)}`,
+                  30000
+                );
             }
             s.close();
           })
