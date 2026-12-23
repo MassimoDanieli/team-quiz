@@ -115,7 +115,23 @@ button { cursor: pointer; }
 .question[data-long] { font-size: calc(var(--q) * 0.84); }
 /* Once answered, the question steps back so the explanation is on screen. */
 .question[data-done] { font-size: max(1.375rem, calc(var(--q) * 0.6)); margin-bottom: 1.25rem; }
-.outcome { font-size: calc(var(--a) * 1.15); font-weight: 700; line-height: 1.3; border-bottom: 3px solid var(--ink); padding-bottom: 1rem; margin-bottom: 1.5rem; }
+
+/* Winner: a block of the team's own colour and pattern around the result. */
+.winner { --side: 4rem; --edge: 0.75rem; position: relative; border: 3px solid var(--ink); border-radius: 0.75rem; overflow: hidden; padding: var(--edge) var(--edge) var(--edge) var(--side); }
+.winner.A, .winner.tie::before { background: radial-gradient(circle, #fff 21%, transparent 24%) 0 0 / var(--dot) var(--dot), var(--team-a); }
+.winner.B, .winner.tie::after { background: repeating-linear-gradient(135deg, var(--ink) 0 calc(var(--dot) * 0.28), var(--team-b) calc(var(--dot) * 0.28) calc(var(--dot) * 0.84)); }
+.winner { --dot: 1.125rem; }
+.winner.tie { padding-inline: calc(var(--side) / 2); }
+.winner.tie::before, .winner.tie::after { content: ''; position: absolute; inset: 0 50% 0 0; }
+.winner.tie::after { inset: 0 0 0 50%; }
+.winner-in { position: relative; z-index: 1; background: var(--paper); border: 3px solid var(--ink); border-radius: 0.5rem; padding: 0.75rem 1.25rem; }
+.winner-label { font-weight: 700; }
+.winner-name { font-size: var(--q); line-height: 1.15; overflow-wrap: anywhere; }
+.winner-score b { font-size: 1.8em; line-height: 1.2; font-variant-numeric: tabular-nums; margin-right: 0.15em; }
+.winner.enter { animation: winner-in 0.6s var(--ease); }
+@keyframes winner-in { from { clip-path: inset(0 100% 0 0 round 0.75rem); } to { clip-path: inset(0 0 0 0 round 0.75rem); } }
+#outcome { margin-bottom: 1.75rem; }
+@media (max-width: 39.99rem) { .winner { --side: 1.75rem; } }
 
 #qoptions fieldset { border: 0; min-width: 0; }
 .answers { list-style: none; display: grid; gap: 0.75rem; }
@@ -183,13 +199,22 @@ label.answer:has(:focus-visible) { outline: 4px solid var(--ink); outline-offset
 .sets { display: none; width: 100%; overflow: visible; }
 @media (min-width: 68.75rem) { .sets { display: block; margin-bottom: 1.25rem; } }
 .fill { opacity: 0; transform: scale(0.6); transform-origin: center; transform-box: fill-box; transition: opacity 0.25s, transform 0.5s var(--ease); }
-.edge { fill: none; stroke: var(--ink); stroke-width: 4; stroke-dasharray: 12 9; }
-.chip-set .edge { stroke-width: 3; stroke-dasharray: 5 4; }
+/* Team colour with an ink edge under it: orange alone is too pale on green. */
+.case, .edge { fill: none; stroke-dasharray: 18 9.42; }
+.case { stroke: var(--ink); stroke-width: 11; }
+.edge { stroke-width: 6; }
+.chip-set .case, .chip-set .edge { stroke-dasharray: 8 4.96; }
+.chip-set .case { stroke-width: 6.5; }
+.chip-set .edge { stroke-width: 3.5; }
+.edge-a.edge, #rowA .edge, .chip-set.A .edge { stroke: var(--team-a); }
+.edge-b.edge, #rowB .edge, .chip-set.B .edge { stroke: var(--team-b); }
 .lens { fill: var(--ground); }
-.lens-key { font: 700 52px Andika, Verdana, sans-serif; fill: var(--ink); }
+.set-key { font: 700 52px Andika, Verdana, sans-serif; fill: var(--ink); }
+.disc { fill: var(--paper); stroke: var(--ink); stroke-width: 3; }
 .a-in .fill-a, .b-in .fill-b, .in .fill { opacity: 1; transform: none; }
-.a-in .edge-a, .b-in .edge-b, .in .edge { stroke-dasharray: none; }
-.answered .lens { fill: var(--paper); }
+.a-in .edge-a, .b-in .edge-b, .in .case, .in .edge { stroke-dasharray: none; }
+.same .lens { fill: var(--paper); }
+[data-over] .pts { display: none; } /* the winner block has the score */
 .team-list { list-style: none; }
 .team-list li { display: flex; align-items: center; gap: 0.75rem; border-top: 2px solid var(--ink); padding: 0.625rem 0; }
 .chip-set { flex: none; width: 2.25rem; height: 2.25rem; }
@@ -215,7 +240,7 @@ label.answer:has(:focus-visible) { outline: 4px solid var(--ink); outline-offset
 
 /* Recap (markup comes from recap.js; the outcome line replaces its banner) */
 .recap { margin-top: 3rem; }
-.recap .rbanner { display: none; }
+.recap .rbanner, .recap .rstats, .recap > .center { display: none; } /* the winner block says this */
 .rstats, .rchips, .rnovote { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .rstats { margin: 0.75rem 0 1rem; }
 .chip { background: var(--paper); color: var(--ink); border: 2px solid var(--ink); border-radius: 2em; padding: 0.1rem 0.75rem; font-size: 1rem; }

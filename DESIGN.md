@@ -148,7 +148,10 @@ On the big screen the same moment is quieter: the clock gets an outlined white b
 White, 2px ink outline, label above, hint below. Errors use a 4px dashed red border and a written message.
 
 ### Team sets (signature)
-A dashed, empty circle means still talking. A solid circle filled with the team's colour and pattern means locked in. At the reveal, the overlap shows the correct letter. The team list beside it always gives the same facts as text.
+The outline is always in the team's colour, with an ink edge so orange stands out from the green. Dashed and empty means still talking; solid and filled with the pattern means locked in. At the reveal each team's letter sits on a white disc in its own part, or a dash if it gave no answer. The overlap has a letter only when both teams chose the same one. The team list beside it always gives the same facts as text.
+
+### Winner
+A block of the winning team's colour and pattern around a white panel with the name and the score, which appears nowhere else on that screen. A tie shows both patterns. It opens once in 0.6 seconds, or at once with reduced motion.
 
 ### Focus
 A 4px ink outline with a gap; white inside the header.

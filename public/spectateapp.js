@@ -138,8 +138,9 @@ function render(s) {
   show('drawPanel', s.phase === 'ready');
   show('qpanel', !!q);
   show('finalPanel', over && !past);
-  show('teams', s.phase !== 'ready');
-  $('displayScreen').toggleAttribute('data-wide', s.phase === 'ready');
+  const wide = s.phase === 'ready' || (over && !past);
+  show('teams', !wide);
+  $('displayScreen').toggleAttribute('data-wide', wide);
   setText('phaseLabel', phaseText(s, q, past));
 
   if (s.phase === 'login') renderLobby(s);
@@ -147,7 +148,10 @@ function render(s) {
   if (q) renderQuestion(s, q);
   if (over && !past) renderFinal(s);
   renderSteps(s, over);
-  renderTeams(s, q, over);
+  teamsUi.renderTeams(s, q);
+  setText('target', teamsUi.winRule(s));
+  show('target', !over);
+  show('barJoin', !over); // the match can no longer be joined
   updateCountdown(s.phase === 'question' ? s.deadline : null);
   fit();
 }
@@ -252,45 +256,13 @@ function svgIcon(id) {
   return svg;
 }
 
-function renderTeams(s, q, over) {
-  ['A', 'B'].forEach((t) => {
-    let filled = false;
-    let status = '';
-    if (q && q.revealed) {
-      const v = q.votes[t];
-      filled = typeof v === 'number';
-      status = filled
-        ? 'Answered ' + KEYS[v] + (q.results[t] ? ', +1\u00a0point' : ', 0\u00a0points')
-        : 'No answer, 0\u00a0points';
-    } else if (q) {
-      filled = s.votes[t];
-      status = filled ? 'Locked in' : 'Still talking';
-    } else if (over) {
-      filled = true;
-      const right = s.history.filter((h) => h.results[t]).length;
-      status = right + ' of ' + s.history.length + ' correct';
-    }
-    setText('name' + t, s.teams[t].name);
-    setText('status' + t, status);
-    setText('pts' + t, String(s.teams[t].score));
-    $('row' + t).classList.toggle('in', filled);
-    $('sets').classList.toggle(t.toLowerCase() + '-in', filled);
-  });
-  const revealed = !!q && q.revealed;
-  $('sets').classList.toggle('answered', revealed);
-  setText('lensKey', revealed ? KEYS[q.correct] : '');
-  setText('target', 'First to ' + s.winScore + ', and ahead');
-}
-
 // ---- Final result and recap ----
 function resultText(s) {
   return s.winner ? 'Winner: ' + s.teams[s.winner].name : 'It’s a tie';
 }
 
 function renderFinal(s) {
-  setText('finalTitle', resultText(s));
-  setText('finalScore', s.teams.A.score + '–' + s.teams.B.score);
-  show('finalNote', !!s.endedByHost);
+  teamsUi.renderWinner(s, $('winner'), 'h1');
   const last = s.history[s.history.length - 1];
   show('lastQ', !!last);
   if (!last) return;

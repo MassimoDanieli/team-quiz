@@ -215,7 +215,6 @@ function myTeam(s) {
   return me ? me.team : null;
 }
 const other = (t) => (t === 'A' ? 'B' : 'A');
-const points = (n) => n + (n === 1 ? ' point' : ' points');
 const scoreLine = (s) =>
   s.teams.A.name + ' ' + s.teams.A.score + ', ' + s.teams.B.name + ' ' + s.teams.B.score + '.';
 
@@ -250,7 +249,7 @@ function render(s) {
   show('outcome', s.phase === 'gameover');
   show('recapPanel', s.phase === 'gameover');
   if (s.phase === 'gameover') {
-    setText('outcome', outcomeText(s, team));
+    teamsUi.renderWinner(s, $('outcome'), 'h2', team);
     if (!prev || prev.phase !== 'gameover') {
       renderRecap(s, $('recapPanel'), team);
       $('recapPanel').removeAttribute('style'); // visibility is handled by [hidden] here
@@ -281,7 +280,7 @@ function playSounds(s, team) {
 
 function renderLobby(s, team) {
   const drawn = s.phase === 'ready';
-  setText('winTarget', points(s.winScore));
+  setText('winTarget', teamsUi.winRule(s));
   setText(
     'lobbyTitle',
     !drawn
@@ -315,28 +314,16 @@ function renderLobby(s, team) {
 }
 
 function renderTeams(s, team, revealed) {
-  const live = s.phase === 'question' || revealed;
-  ['A', 'B'].forEach((t) => {
-    const voted = live && s.votes[t];
-    let status = '';
-    if (revealed) {
-      const v = s.teamVotes ? s.teamVotes[t] : null;
-      status =
-        typeof v !== 'number'
-          ? 'No answer, 0 points'
-          : 'Answered ' + KEYS[v] + (s.lastReveal.results[t] ? ', +1 point' : ', 0 points');
-    } else if (s.phase === 'question') {
-      status = voted ? 'Locked in' : 'Still talking';
-    }
-    setText('name' + t, s.teams[t].name + (t === team ? ' (you)' : ''));
-    setText('status' + t, status);
-    setText('pts' + t, String(s.teams[t].score));
-    $('row' + t).classList.toggle('in', !!voted);
-    $('sets').classList.toggle(t.toLowerCase() + '-in', !!voted);
-  });
-  $('sets').classList.toggle('answered', revealed);
-  setText('lensKey', revealed ? KEYS[s.lastReveal.correct] : '');
-  setText('target', 'First to ' + s.winScore + ', and ahead');
+  let q = null;
+  if (revealed) q = { revealed, votes: s.teamVotes || {}, results: s.lastReveal.results };
+  else if (s.phase === 'question') q = { revealed: false };
+  teamsUi.renderTeams(s, q, team);
+  // After the match the winner block has the score.
+  const over = s.phase === 'gameover';
+  show('barCodeWrap', !over);
+  show('target', !over);
+  $('gameScreen').toggleAttribute('data-over', over);
+  setText('target', teamsUi.winRule(s));
 }
 
 function renderQuestion(s, team, revealed) {
