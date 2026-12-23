@@ -22,6 +22,8 @@ from an older version of the technical overview.
 - At common laptop sizes the lock bar covered answer D, on most questions at 1280x720. The
   question, its four answers, the clock and the lock button now fit on screen together.
   Spacing shrinks first, then the text; answers stay at 16px or more.
+- With always-visible scrollbars, as on Windows, the top bar stopped 15px short of the right
+  edge on pages that don't scroll.
 - A new question starts at the top of the page, also after scrolling down to an explanation.
 
 ## 1.14.1 (2026-12-23)

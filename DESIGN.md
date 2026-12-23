@@ -91,7 +91,7 @@ A pale green page with dark green ink, and two bright colours reserved for the t
 
 **The Never Colour Alone Rule.** Hide the colour and every state must still be readable from its border, mark and words.
 
-**The Still Bar Rule.** The top bar has one height, type size and set of positions on every page, signed in or not. The current page gets an underline and nothing else. In a game it shows game details in the same space. It is one line everywhere: phones use shorter words and a sound icon, and in a game the name Team Quiz makes room for the code and the team. It has only the links people need to play or host; Technical overview and Admin are in the footer, which is the same on every page and hidden during a game. It is defined once, in `public/play.css`; only the big screen has its own.
+**The Still Bar Rule.** The top bar has one height, type size and set of positions on every page, signed in or not. The current page gets an underline and nothing else. In a game it shows game details in the same space. It is one line everywhere: phones use shorter words and a sound icon, and in a game the name Team Quiz makes room for the code and the team. It has only the links people need to play or host; Technical overview and Admin are in the footer, which is the same on every page and hidden during a game. It is defined once, in `public/play.css`; only the big screen has its own. It always reaches the scrollbar: every page keeps one, with a Quiet Rule track so it never looks like an empty strip. The big screen has none and fills the window.
 
 ## Typography
 

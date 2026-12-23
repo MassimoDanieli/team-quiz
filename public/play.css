@@ -41,8 +41,10 @@
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 [hidden] { display: none !important; }
-/* Room for the scrollbar even without one, so every page lines up. */
-html { scrollbar-gutter: stable; background: var(--ground); accent-color: var(--ink); scrollbar-color: var(--ink) var(--ground); }
+/* Always a scrollbar, so every page lines up and the top bar reaches it. (With
+   scrollbar-gutter the browser leaves an empty strip beside the bar.) Its track
+   has its own colour: in the page's colour it would look like that strip. */
+html { overflow-y: scroll; background: var(--ground); accent-color: var(--ink); scrollbar-color: var(--ink) var(--rule); }
 body { color: var(--ink); font: 400 var(--body)/1.5 var(--font); min-height: 100vh; caret-color: var(--ink); }
 ::selection { background: var(--ink); color: var(--paper); }
 h1, h2 { line-height: 1.2; text-wrap: balance; }

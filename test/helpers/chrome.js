@@ -88,6 +88,7 @@ async function start(onEvent = () => {}) {
           '--remote-debugging-port=' + debugPort,
           '--user-data-dir=' + path.join(dir, 'chrome'),
           '--no-first-run',
+          '--disable-features=OverlayScrollbar', // always visible, as on Windows
           ...(process.env.CI ? ['--no-sandbox'] : []),
           'about:blank'
         ],

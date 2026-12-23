@@ -11,7 +11,7 @@
 .join-code b { font-size: 1.6em; }
 .draw { display: grid; gap: 1.5rem; margin-top: 1.5rem; }
 .steps { display: flex; flex-wrap: wrap; gap: 0.75em; margin-top: 1.25rem; }
-html { scrollbar-gutter: auto; } /* a slide: it fills the screen */
+html { overflow-y: auto; } /* a slide: it fills the screen */
 
 @media (min-width: 60rem) and (min-height: 30rem) {
   .big { --u: min(1vw, 1.7778vh); --pad: calc(var(--u) * 3); height: 100vh; min-height: 0; display: flex; flex-direction: column; }
