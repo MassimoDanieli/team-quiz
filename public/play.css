@@ -112,6 +112,7 @@ button { cursor: pointer; }
 .join { display: grid; gap: 3rem; padding: 2.5rem var(--pad) 4rem; max-width: 80rem; }
 .lead { max-width: 38em; margin-top: 0.5rem; }
 .join h1 { font-size: min(var(--q), 3rem); }
+.join h1 span { white-space: nowrap; } /* break between sentences only */
 .join .lead { font-size: calc(var(--body) * 1.15); }
 .about { max-width: 38em; margin-top: 0.5rem; }
 .join form { max-width: 30rem; margin-top: 2rem; }
@@ -127,6 +128,13 @@ button { cursor: pointer; }
 @media (min-width: 68.75rem) {
   .join { grid-template-columns: 1fr 28rem; gap: 5rem; align-items: center; }
   .join-sets { display: block; width: 100%; }
+}
+/* Short windows: the Join button stays on screen. */
+@media (max-height: 50rem) and (min-width: 40rem) {
+  .join { padding-block: 1.25rem 1.5rem; }
+  .join form, .join .aside-link { margin-top: 1.25rem; }
+  .join label { margin-top: 0.75rem; }
+  .join .primary { font-size: 1.5rem; padding: 0.5em 1em; }
 }
 
 /* Game */
