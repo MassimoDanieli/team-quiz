@@ -80,6 +80,7 @@ socket.on('adminAuthError', ({ reason }) => {
   show('signOutBtn', false);
   show('conn', false);
   show('hostLogin', true);
+  $('siteFoot').removeAttribute('data-quiet');
   setText('hostLoginError', reason || 'Sign-in failed');
 });
 
@@ -304,6 +305,7 @@ function render(s) {
   $('scoreboard').parentElement.toggleAttribute('data-over', over);
   setText('target', teamsUi.winRule(s));
   updateCountdown(s.phase === 'question' ? s.deadline : null);
+  $('siteFoot').toggleAttribute('data-quiet', s.phase === 'question');
 
   show('qpanel', !!q);
   if (q) renderQuestion(s, q);

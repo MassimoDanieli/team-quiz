@@ -75,9 +75,11 @@ button { cursor: pointer; }
 .bar-btn:hover { border-color: var(--paper); }
 .bar-leave { border-color: transparent; padding-inline: 0; text-decoration: underline; text-underline-offset: 0.2em; }
 /* Links nobody needs during a game sit in the footer, at the end of the page. */
-.site-foot { position: sticky; top: 100vh; padding: 0.75rem var(--pad); font-size: 1rem; }
-.site-foot nav { display: flex; flex-wrap: wrap; column-gap: 1.5rem; border-top: 2px solid var(--ink); padding-top: 0.5rem; }
-.site-foot a { padding: 0.25rem 0; text-decoration-color: transparent; }
+.site-foot { position: sticky; top: 100vh; display: flex; padding: 0.75rem var(--pad); font-size: 1rem; }
+.site-foot > * { border-top: 2px solid var(--ink); padding-top: 0.5rem; }
+.site-foot nav { flex: 1; display: flex; flex-wrap: wrap; column-gap: 1.5rem; }
+.site-foot[data-quiet] .made { visibility: hidden; } /* a question is open: keeps its place */
+.site-foot a { display: block; padding: 0.25rem 0; text-decoration-color: transparent; }
 .site-foot a:hover, .site-foot a[aria-current] { text-decoration-color: currentColor; }
 .bar .icon, .narrow { display: none; }
 /* Phones: still one line, so shorter words. Screen readers get the full ones. */
@@ -92,6 +94,10 @@ button { cursor: pointer; }
   .bar:has(.bar-game:not([hidden])) .brand { display: none; }
   .bar-btn { padding-inline: 0.5rem; }
   .bar-leave { padding-inline: 0; }
+  /* The extra line takes its 1.25rem from the empty space above, so no page grows. */
+  .site-foot { display: block; padding-bottom: 0.25rem; margin-top: -1.25rem; }
+  .site-foot .made { border: 0; padding: 0; }
+  .site-foot .made a { padding: 0 0 0.25rem; }
   #barCodeWrap { font-weight: 700; font-variant-numeric: tabular-nums; }
 }
 @media (max-width: 22.5rem) {
