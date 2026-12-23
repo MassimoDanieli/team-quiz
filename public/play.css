@@ -107,7 +107,10 @@ button { cursor: pointer; }
 /* Join */
 .join { display: grid; gap: 3rem; padding: 2.5rem var(--pad) 4rem; max-width: 80rem; }
 .lead { max-width: 38em; margin-top: 0.5rem; }
-.join form { max-width: 30rem; margin-top: 2.25rem; }
+.join h1 { font-size: min(var(--q), 3rem); }
+.join .lead { font-size: calc(var(--body) * 1.15); }
+.about { max-width: 38em; margin-top: 0.5rem; }
+.join form { max-width: 30rem; margin-top: 2rem; }
 .join label { display: block; font-weight: 700; margin-top: 1.25rem; }
 .join input { width: 100%; background: var(--paper); border: 2px solid var(--ink); border-radius: 0.625rem; padding: 0.625rem 0.875rem; margin-top: 0.25rem; font-size: 1.25rem; }
 #codeInput { font-weight: 700; letter-spacing: 0.15em; max-width: 9rem; }
