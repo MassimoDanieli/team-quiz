@@ -3,73 +3,114 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#12302A" />
   <title>Admin · Team Quiz</title>
-  <link rel="stylesheet" href="/style.css" />
+  <link rel="preload" href="/fonts/andika-700-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/play.css" />
+  <link rel="stylesheet" href="/host.css" />
 </head>
-<body>
-  <nav class="sitenav">
-    <div class="sitenav-inner">
-      <a class="sitenav-brand" href="/index.html">🎯 Team Quiz</a>
-      <div class="sitenav-links">
-        <a href="/index.html">Play</a>
-        <a href="/host.html">Host</a>
-        <a href="/guide.html">How to run it</a>
-        <a href="/tech.html">Technical overview</a>
-        <a href="/admin.html" class="active">Admin</a>
-      </div>
-    </div>
-  </nav>
-  <div class="wrap">
-    <div id="superLogin" style="display:none;">
-      <div class="center"><h1>Super-admin</h1></div>
-      <div class="panel">
+<body class="host">
+  <svg class="sr" aria-hidden="true">
+    <defs>
+      <pattern id="patA" width="16" height="16" patternUnits="userSpaceOnUse">
+        <rect width="16" height="16" fill="#2450B8" />
+        <circle cx="8" cy="8" r="2.6" fill="#fff" />
+      </pattern>
+      <pattern id="patB" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <rect width="12" height="12" fill="#F07A2B" />
+        <rect width="4" height="12" fill="#12302A" />
+      </pattern>
+      <g id="setsArt">
+        <circle cx="106" cy="103" r="96" fill="url(#patA)" />
+        <circle cx="210" cy="103" r="96" fill="url(#patB)" />
+        <path d="M158 22.3A96 96 0 0 1 158 183.7A96 96 0 0 1 158 22.3Z" fill="#E3F1E7" />
+        <circle cx="106" cy="103" r="96" fill="none" stroke="#12302A" stroke-width="4" />
+        <circle cx="210" cy="103" r="96" fill="none" stroke="#12302A" stroke-width="4" />
+      </g>
+    </defs>
+  </svg>
+
+  <header class="bar">
+    <a class="brand" href="/index.html">Team Quiz</a>
+    <nav aria-label="Site">
+      <a href="/index.html">Play</a>
+      <a href="/host.html">Host</a>
+      <a href="/guide.html">How to run it</a>
+      <a href="/tech.html">Technical overview</a>
+      <a href="/admin.html" aria-current="page">Admin</a>
+    </nav>
+    <button type="button" class="bar-btn" id="suSignOutBtn" hidden>Sign out</button>
+  </header>
+
+  <!-- The only live region on the page, apart from error messages. -->
+  <div class="sr" id="live" role="status" aria-live="polite" aria-atomic="true"></div>
+  <p class="conn" id="conn" hidden>Connection lost. Reconnecting… Buttons won’t work until it’s back.</p>
+
+  <!-- SIGN IN -->
+  <main class="join" id="superLogin" hidden>
+    <div>
+      <h1>Super-admin</h1>
+      <form id="suLoginForm" novalidate>
         <h2>Sign in</h2>
-        <label class="small muted">Username</label>
-        <input class="text" id="suUser" autocomplete="username" placeholder="super-admin username" />
-        <div class="spacer"></div>
-        <label class="small muted">Password</label>
-        <input class="text" id="suPw" type="password" autocomplete="current-password" placeholder="super-admin password" />
-        <div class="spacer"></div>
-        <button class="btn" id="suLoginBtn" style="width:100%;">Enter</button>
-        <div id="suLoginError" class="small" style="color:var(--red);margin-top:10px;"></div>
-        <p class="small muted" style="margin-top:10px;">Set <code>SUPER_ADMIN_PASSWORD</code> in the server environment to enable this panel.</p>
-      </div>
+        <label for="suUser">Username</label>
+        <input id="suUser" autocomplete="username" aria-describedby="suLoginError" />
+        <label for="suPw">Password</label>
+        <input id="suPw" type="password" autocomplete="current-password" aria-describedby="suLoginError" />
+        <p class="error" id="suLoginError" role="alert"></p>
+        <button type="submit" class="primary" id="suLoginBtn">Enter</button>
+      </form>
+      <p class="aside-link">Set <code>SUPER_ADMIN_PASSWORD</code> in the server environment to enable this panel.</p>
+    </div>
+    <svg class="join-sets" viewBox="0 0 316 206" aria-hidden="true"><use href="#setsArt" /></svg>
+  </main>
+
+  <!-- PANEL -->
+  <main class="panel-page admin-page" id="superApp" hidden>
+    <div>
+      <h1>Super-admin</h1>
+      <p id="statBadge"></p>
     </div>
 
-    <div id="superApp" style="display:none;">
-      <div class="topbar">
-        <h1>Super-admin</h1>
-        <span class="badge" id="statBadge"></span>
-        <button class="btn ghost" id="suSignOutBtn" style="margin-left:auto;">Sign out</button>
-      </div>
-
-      <div class="panel">
-        <h2>Create an admin</h2>
-        <div class="row" style="align-items:flex-end;gap:10px;flex-wrap:wrap;">
-          <div style="flex:1;min-width:160px;">
-            <label class="small muted">Username</label>
-            <input class="text" id="newUser" placeholder="e.g. pippo" />
+    <section class="block" aria-labelledby="createTitle">
+      <h2 id="createTitle">Create an admin</h2>
+      <form id="createForm" novalidate>
+        <div class="pair">
+          <div><label for="newUser">Username</label><input id="newUser" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="createMsg" /></div>
+          <div>
+            <label for="newPw">Temporary password (min 8)</label>
+            <input id="newPw" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="newPwHint createMsg" />
+            <p class="hint" id="newPwHint">They can change it later.</p>
           </div>
-          <div style="flex:1;min-width:160px;">
-            <label class="small muted">Temporary password (min 8)</label>
-            <input class="text" id="newPw" type="text" placeholder="they can change it later" />
-          </div>
-          <button class="btn secondary" id="createBtn">Create admin</button>
         </div>
-        <div id="createMsg" class="small" style="margin-top:8px;"></div>
-      </div>
+        <p class="error" id="createMsg" role="alert"></p>
+        <div class="actions"><button type="submit" class="small-btn" id="createBtn">Create admin</button></div>
+      </form>
+    </section>
 
-      <div class="panel">
-        <h2>Admins</h2>
-        <div id="adminList" class="small muted">Loading…</div>
-      </div>
+    <section class="block" aria-labelledby="adminsTitle">
+      <h2 id="adminsTitle" tabindex="-1">Admins</h2>
+      <p class="note" id="adminMsg" hidden></p>
+      <div id="adminList">Loading…</div>
+      <form class="ask" id="ask" aria-labelledby="askText" novalidate hidden>
+        <p id="askText"></p>
+        <div id="askPwWrap">
+          <label for="askPw">New password (min 8 characters)</label>
+          <input id="askPw" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="askError" />
+        </div>
+        <p class="error" id="askError" role="alert"></p>
+        <div class="actions">
+          <button type="button" class="small-btn" id="askNo" aria-describedby="askText">Cancel</button>
+          <button type="submit" class="small-btn risk-yes" id="askYes"></button>
+        </div>
+      </form>
+    </section>
 
-      <div class="panel">
-        <h2>Active games</h2>
-        <div id="roomList" class="small muted">None right now.</div>
-      </div>
-    </div>
-  </div>
+    <section class="block" aria-labelledby="roomsTitle">
+      <h2 id="roomsTitle">Active games</h2>
+      <div id="roomList">None right now.</div>
+    </section>
+  </main>
+
   <script src="/socket.io/socket.io.js"></script>
   <script src="/adminapp.js"></script>
 </body>

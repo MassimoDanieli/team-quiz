@@ -62,7 +62,7 @@ components:
 
 Two teams are two sets. Each circle closes when its team commits, and the answer appears where they overlap. Everything else is quiet: flat colour, ink outlines, large schoolbook lettering and plenty of room to read and talk.
 
-This system covers the player screen (`public/play.css`), and on top of it the big screen (`public/spectate.css`) and the host panel (`public/host.css`). The admin, guide and technical pages still use the earlier look in `public/style.css` until they are moved over.
+This system covers the player screen (`public/play.css`), and on top of it the big screen (`public/spectate.css`) and the host panel (`public/host.css`). The super-admin page reuses the host panel's styles. The guide and technical overview use `public/docs.css`: one column of text, sections separated by ink rules, numbered steps in the same circles as the answer letters. No page uses the earlier `public/style.css` any more.
 
 **Key Characteristics:**
 - The question is the largest thing on screen; score and time stay small.
