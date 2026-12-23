@@ -3,6 +3,34 @@
 Newest first. Dates are from git. Versions before 1.5.0 are not in git: those entries come
 from an older version of the technical overview.
 
+## 1.14.3 (2026-12-23)
+
+### Added
+
+- An invitation to another game no longer sends a player silently back to the one they are
+  still in. The page says "You're still in game 1234" and offers to stay, or to leave and join
+  the new one. An invitation to a game that doesn't exist costs nothing.
+- On small windows where the explanation can't fit at the reveal, an "Explanation below"
+  button leads to it.
+- A small signature in the footer, and on the big screen with the final result.
+
+### Changed
+
+- At the reveal, the spacing and then the text shrink until the question, the answers, the
+  verdict and the explanation are on screen together. Text stays at 16px or more. On small
+  phones the page scrolls past the question if it has to, but never past the correct answer.
+- The phone join form is more compact.
+- Pages open sooner on a very slow network: a smaller connection library, and nginx also
+  compresses styles and scripts. A server that is already running needs the `gzip_types` line
+  from `infra/setup.sh` added to its nginx site by hand.
+
+### Fixed
+
+- The Join button was below the screen on phones of 375x667.
+- Long team names crossed the border of an answer at the reveal, on the player page and the
+  host panel.
+- A player who moved to another game in the same tab stayed on the first game's list.
+
 ## 1.14.2 (2026-12-23)
 
 ### Added

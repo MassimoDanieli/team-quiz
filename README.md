@@ -76,6 +76,12 @@ Node's built-in runner (`node --test`) covers, among others:
 - **`test/no-sideways.test.js`** — no page may scroll sideways on phones: every question on the player page, the host panel and the big screen, open, revealed and in the recap.
 - **`test/rejoin.test.js`** — a refresh or a wrong code must not cost a player their team, with and without a room password.
 - **`test/phase-scroll.test.js`** — every new phase starts with its important part on screen, and updates within a phase don't move the page.
+- **`test/reveal.test.js`** — at the reveal, the verdict and the explanation of every question are on screen at nine window sizes, or a cue leads to the rest; the correct answer always stays in view.
+- **`test/invitation.test.js`** — an invitation to another game asks before anything happens, and no choice or wrong code costs a place by accident.
+- **`test/join-form.test.js`** — the Join button is on screen without scrolling, down to 375x667.
+- **`test/long-names.test.js`** — the longest team names stay inside the answer's border on the player page, the host panel and the big screen.
+- **`test/signature.test.js`** — the signature moves nothing, makes no page longer and never shows during a question.
+- **`test/page-weight.test.js`** — the connection library is the small one, and nginx compresses styles and scripts.
 - **`test/rooms.test.js`** — the `RoomManager`: unique codes, per-room isolation, capacity, idle sweep, and per-admin lookup.
 - **`test/admins.test.js`** — the admin store: validation, scrypt hashing (no plaintext on disk), verify/reset/change/remove, and super-admin verification.
 - **`test/game.test.js`** — the real server over live sockets: game logic end-to-end, admin + super-admin authentication, room isolation, input sanitisation and `/healthz`.

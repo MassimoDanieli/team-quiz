@@ -108,7 +108,7 @@ A pale green page with dark green ink, and two bright colours reserved for the t
 
 These are the largest sizes. When a question would not fit the window, the player screen first tightens the spacing (to 40%), then shrinks question and answers together. Answers never go below 1rem and the question never below 1.25rem. The size is chosen once per question, with room for the tallest lock bar, so the time warning moves nothing.
 
-Questions over 80 characters use 84% of the question size. After the reveal the question drops to 60%, so the explanation fits on screen.
+Questions over 80 characters use 84% of the question size. After the reveal the question drops to 60%, and the same two steps make room for the verdict and the explanation (never below 1rem).
 
 ## Layout
 
@@ -119,6 +119,8 @@ Questions over 80 characters use 84% of the question size. After the reveal the 
 
 - No page scrolls sideways. Code names of 16 characters or more go to a new line whole, and break before a dot, a bracket or a capital, or after an underscore or a slash, only when they are longer than the line.
 - Every new phase starts with its important part on screen: lobby, team, question, verdict, final result. Updates within a phase never move the page.
+- At the reveal, the question, the answers, the verdict and the explanation are on screen together wherever they fit. Where they don't, the page scrolls past the question but never past the correct answer, and "Explanation below" leads to the rest (`test/reveal.test.js`).
+- The signature is the quietest thing on a page: footer text, right end, own line on phones, hidden while a question is open. On the big screen it shows only with the final result.
 
 ### Big screen
 - The page is one slide that never scrolls. Every size is a multiple of `--u`, 1% of a 16:9 slide's width, so a 1280x720 share and a 1920x1080 projector show the same picture.
