@@ -3,6 +3,13 @@
 Newest first. Dates are from git. Versions before 1.5.0 are not in git: those entries come
 from an older version of the technical overview.
 
+## Unreleased
+
+### Fixed
+
+- After a refresh, the page could lose the player's place, so the next refresh asked them to
+  join again. The old copy of the page no longer erases what the new one has stored.
+
 ## 1.14.4 (2026-12-23)
 
 ### Changed
