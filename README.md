@@ -82,6 +82,10 @@ Node's built-in runner (`node --test`) covers, among others:
 - **`test/long-names.test.js`** — the longest team names stay inside the answer's border on the player page, the host panel and the big screen.
 - **`test/signature.test.js`** — the signature moves nothing, makes no page longer and never shows during a question.
 - **`test/page-weight.test.js`** — the connection library is the small one, and nginx compresses styles and scripts.
+- **`test/first-picks.test.js`**, **`first-picks-words.test.js`** — the rules of first picks, and every version of the line at the reveal.
+- **`test/first-picks-privacy.test.js`** — reads every message to every page, the logs, the saved files and Redis: nobody may learn someone else's pick.
+- **`test/first-picks-fit-*.test.js`**, **`first-picks-pages.test.js`** — with first picks on, every question fits as well as without them, and always on the big screen.
+- **`test/first-picks-flow.test.js`** — a real game with first picks: by keyboard, with a refresh in every step, and from the host panel.
 - **`test/rooms.test.js`** — the `RoomManager`: unique codes, per-room isolation, capacity, idle sweep, and per-admin lookup.
 - **`test/admins.test.js`** — the admin store: validation, scrypt hashing (no plaintext on disk), verify/reset/change/remove, and super-admin verification.
 - **`test/game.test.js`** — the real server over live sockets: game logic end-to-end, admin + super-admin authentication, room isolation, input sanitisation and `/healthz`.
@@ -150,6 +154,8 @@ running. Admins cannot create other admins — only the super-admin can.
 3. Host (optionally) edits or rerolls the funny team names, then clicks **Start game**.
 4. Each question appears on every screen at once. A team agrees offline, any member
    taps the answer, and the team's vote locks.
+   With **Pick alone first, then discuss** on (Match settings, before the match), everyone
+   first saves a pick of their own. Then each team sees how many chose each answer, not who.
 5. When both teams have voted the answer reveals automatically (correct = +1). The host
    can also force **Reveal**, then **Next question**.
 6. First team to the win score while ahead wins. If both tie at the threshold, play

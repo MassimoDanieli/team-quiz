@@ -33,6 +33,7 @@ Each team has a single vote that locks once cast, so members must agree before a
 - Static HTML, CSS and JavaScript served by Express, with Socket.IO for live updates. No front-end framework and no build step; keep it that way.
 - The interface stays in English. Question content may be in another language (one set is in Italian).
 - Default target is 3 points; the host can set 1 to 20 before a match, and it locks during play. A team must also be ahead to win, so ties play on.
+- First picks (off by default, set before a match): everyone picks an answer alone, then the team sees how many chose each one, without names, and talks. Picking takes 45 seconds by default; the host can set 10 to 120 or move on early.
 - Default timer is 60 seconds per question; the host can change it or turn it off.
 - Questions have four options, a topic, an explanation and a difficulty tier: medium, hard or pro. The host can filter tiers.
 - Questions do not repeat within a set until it is used up or the host resets the history.
@@ -40,7 +41,7 @@ Each team has a single vote that locks once cast, so members must agree before a
 - Rooms are temporary; host accounts and question history persist.
 - Sound on reveal is synthesized in the browser and can be muted.
 - The server sends a Content Security Policy that front-end work must respect: scripts, fonts and connections from the same origin only, and no inline scripts.
-- Terminology: game code, host, lobby, draw teams, question set, reveal, match, recap, big screen.
+- Terminology: game code, host, lobby, draw teams, question set, reveal, match, recap, big screen, first picks.
 
 ## Brand Commitments
 

@@ -68,7 +68,7 @@
       <ol class="steps">
         <li>Players join the lobby, and the host draws two random teams. Anyone who joins later gets a team at the next draw.</li>
         <li>Both teams see the same question, with four possible answers.</li>
-        <li>The answer appears when both teams have locked in, when time runs out, or when the host reveals it. The timer is 60 seconds by default; the host can set up to 600 seconds or turn it off.</li>
+        <li>The answer appears when both teams have locked in, when time runs out, or when the host reveals it. With first picks on, everyone picks alone before that, for 45 seconds by default. The timer is 60 seconds by default; the host can set up to 600 seconds or turn it off.</li>
         <li>Each correct answer scores a point. The first team to reach the target <strong>and</strong> be ahead wins, so level scores play on. The target is 3 by default, and the host can set 1 to 20 before the match.</li>
         <li>The match ends with a recap of every question. If the host ends it early, the leading team wins, and level scores are a tie.</li>
       </ol>
@@ -79,6 +79,8 @@
         <li><strong>A locked answer stays in the team.</strong> Before the reveal, the other team and the big screen only see that the team has locked in. The server sends each team its own version of the game, so the answer isn’t hidden in the page either.</li>
         <li><strong>The correct answer stays on the server.</strong> Players and the big screen receive it only at the reveal. The host panel receives it earlier, but hides it behind “Show answer” so that its window can be shared.</li>
         <li><strong>Late votes don’t slip.</strong> Each vote names its question, so one delayed by the network can’t count for the next question.</li>
+        <li><strong>First picks stay private.</strong> If the host turns them on, each player first picks alone. The server tells everyone how many have picked, and then tells each team how many chose each answer. It never sends who picked what, not even to the host, deletes it when the picking ends, and never logs or saves it.</li>
+        <li><strong>What first picks can’t hide.</strong> In a small team, or when everyone picks the same, others can work it out. The page says so. At the reveal, the host, the big screen and the other team learn how many were right only if at least four people picked, and see “Fewer than 2” in place of 0 or 1.</li>
       </ul>
 
       <h2 id="reconnect">Reconnecting and leaving</h2>

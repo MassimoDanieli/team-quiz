@@ -3,6 +3,24 @@
 Newest first. Dates are from git. Versions before 1.5.0 are not in git: those entries come
 from an older version of the technical overview.
 
+## 1.15.0 (2026-12-23)
+
+### Added
+
+- First picks, off by default. The host can have everyone pick an answer alone before the
+  teams talk. Each team then sees how many of them chose each answer, without names, talks,
+  and locks in one answer as before. Picking takes up to 45 seconds; the host can set 10 to
+  120, or start the discussion early. The question's own time starts with the discussion.
+- At the reveal, a line says how many had the right answer before the team talked. The host,
+  the big screen and the other team see it only when at least four people picked, and read
+  "Fewer than 2" in place of 0 or 1. It never shows who.
+
+### Privacy
+
+- A pick is never sent to anyone but the person who made it. Who picked what is deleted when
+  the picking ends, and is never logged, saved or put in the recap. In a small team, or when
+  everyone picks the same, others can still work it out, and the page says so.
+
 ## 1.14.3 (2026-12-23)
 
 ### Added
