@@ -341,8 +341,10 @@ describe('first picks, played', { skip }, () => {
       else host.emit('host:closeRoom');
       await until(() => shown('joinForm'), 'the form');
       await new Promise((r) => setTimeout(r, 300));
-      const left = await run(`document.documentElement.outerHTML +
+      const page = await run(`document.documentElement.outerHTML +
         [...document.querySelectorAll('input')].map((i) => i.value).join()`);
+      // Without the ids: "Set" is an answer, and part of id="lobbySet".
+      const left = page.replace(/ id="\w+"/g, '');
       for (const word of ['Mate ', A.name, B.name, question, ...options, 'Answered', 'icked the'])
         assert.ok(!left.includes(word), `${exit}: "${word}" is still there`);
       const name = exit === 'leave' ? '' : 'Giulia';

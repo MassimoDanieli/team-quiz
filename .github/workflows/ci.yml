@@ -32,11 +32,31 @@ jobs:
       - name: Check formatting
         run: npm run format:check
 
-      - name: Test
-        run: npm test
-
       - name: Validate question sets
         run: npm run validate
+
+  # The same tests as `npm test`. Node deals all the test files out over these jobs,
+  # so a new file is always in one of them.
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Use Node.js 24 (same as the Docker image)
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Test
+        run: node --test --test-shard=${{ matrix.shard }}/${{ strategy.job-total }} test/*.test.js
 
   docker:
     runs-on: ubuntu-latest
@@ -60,3 +80,16 @@ jobs:
           echo "--- /data contents (proves node can write the volume) ---"; docker exec tq-ci ls -l /data || true
           docker rm -f tq-ci >/dev/null 2>&1 || true
           if [ "$ok" != "1" ]; then echo "healthz never came up — image is broken"; exit 1; fi
+
+  # One result for everything above.
+  all-checks:
+    if: always()
+    needs: [build, test, docker]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          [ "$RESULTS" = "success success success" ]

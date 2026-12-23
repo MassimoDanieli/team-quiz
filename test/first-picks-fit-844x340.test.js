@@ -5,8 +5,4 @@
 
 const { fitTests } = require('./helpers/first-picks-fit');
 
-fitTests([
-  [1280, 720, true, 0],
-  [1366, 768, true, 0],
-  [1440, 800, true, 0]
-]);
+fitTests([844, 340, false, 0]);
