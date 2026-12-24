@@ -73,7 +73,7 @@ This system covers the player screen (`public/play.css`), and on top of it the b
 
 The host picks how the players' pages and the big screen look: **Maths primer** (the default, and what this document describes), **Road sign** or **Plain**. The host panel, the join form and every other page are always Maths primer.
 
-A look is one block of values in `public/play.css` (`[data-look='road-sign']`), and `public/look.js` puts its name on the page once its font is there. It may change colours, lettering, borders and team patterns. It never changes the layout, the wording or what anything does. Its own rules are only the thin border of Road sign and the white card of Plain, and neither takes any room.
+A look is one block of values in `public/play.css` (`[data-look='road-sign']`), and `public/look.js` puts its name on the page once its font is there. It may change colours, lettering, borders and team patterns. It never changes the layout, the wording or what anything does. A look chosen during a reveal comes with the next question: nothing moves while people read. Its own rules are only the thin border of Road sign and the white card of Plain, and neither takes any room.
 
 | | Maths primer | Road sign | Plain |
 |---|---|---|---|
@@ -89,6 +89,7 @@ A look is one block of values in `public/play.css` (`[data-look='road-sign']`), 
 - In every look: two overlapping circles, a padlock when locked, a double border and a tick for correct, a dashed red border and a cross for wrong.
 - **Yellow in Road sign** means "selected" or "press here". Nothing on a revealed answer is yellow.
 - **The scrollbar** has a track of its own colour. In Road sign it is near-black, darker than the page.
+- Our fonts are called `Quiz Andika`, `Quiz Overpass` and `Quiz Inter` in the styles. With their real names, a copy installed on the computer would count as loaded, and the page would be fitted too early.
 - White panels carry their own ink: inside them `--ink` is `--on-paper`, so text and borders follow. Use `--page-ink` only for what is straight on the page.
 - A new look needs a name in `src/validation.js`, a block of values, a font in `public/look.js`, a choice in the host panel, and the same tests as the others (`test/look-*.test.js`).
 

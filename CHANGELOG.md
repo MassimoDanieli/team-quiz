@@ -11,9 +11,10 @@ from an older version of the technical overview.
   (as before, and the default), **Road sign** (a deep green page with a thin white border,
   bold white lettering and yellow for "selected" and the main button) or **Plain** (a white
   card on pale grey-blue, blue buttons and plain modern lettering).
-- The look can be changed before the match and between questions, never while a question is
-  open. The players' pages and the big screen follow at once, late joiners get it too, and it
-  stays for the next match in the same game. The host panel, the join form and all other
+- The players' pages and the big screen follow at once in the lobby and after the match. A
+  look chosen while an answer is shown comes with the next question, so nothing moves while
+  people read. While a question is open, it can't be changed. Late joiners get it too, and
+  it stays for the next match in the same game. The host panel, the join form and all other
   pages stay in Maths primer.
 - Layout and behaviour are the same in every look, and every question fits in every look.
   Teams keep their patterns, dots and stripes, everywhere.
@@ -22,6 +23,13 @@ from an older version of the technical overview.
 
 - GitHub's checks run the tests in more parallel jobs. They run once for a pull request, and
   again when it reaches `main`, instead of twice at the same time.
+
+### Fixed
+
+- On small phones, "More answers below" could take the place of the reminder in the last
+  10 seconds although every answer was visible. The reminder now takes less room there.
+- A copy of our font installed on the computer can no longer be mistaken for ours, and the
+  page is fitted again whenever a font arrives late.
 
 ## 1.15.1 (2026-12-23)
 
