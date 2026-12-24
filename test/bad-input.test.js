@@ -66,6 +66,7 @@ const BAD = {
   question: NUMBER,
   on: [undefined, null, 0, 1, 'true', '', [], [true], {}, LIAR, DEEP, HUGE],
   team: [...TEXT, 'C', 'a', '', ...SPECIAL],
+  look: [...TEXT, 'Plain', 'usual', '', ...SPECIAL, ['plain']],
   tiers: [undefined, null, true, 5, 'hard', {}, LIAR, [LIAR], [null], [HUGE], Array(50).fill('pro')]
 };
 const GOOD = {
@@ -84,6 +85,7 @@ const GOOD = {
   question: 1,
   on: true,
   team: 'A',
+  look: 'plain',
   tiers: ['hard']
 };
 const OPTIONAL = ['player:join password', 'spectator:join password', 'team:vote question'];
