@@ -32,6 +32,22 @@
         <circle cx="106" cy="103" r="96" fill="none" stroke="#12302A" stroke-width="4" />
         <circle cx="210" cy="103" r="96" fill="none" stroke="#12302A" stroke-width="4" />
       </g>
+      <!-- A small question page. It takes its colours from the look around it. -->
+      <symbol id="lookArt" viewBox="0 0 96 60">
+        <rect class="l-page" width="96" height="60" />
+        <rect class="l-frame" x="2" y="2" width="92" height="56" rx="3" />
+        <rect class="l-card" x="5" y="5" width="60" height="50" rx="2" />
+        <rect class="l-text" x="9" y="9" width="42" height="4" />
+        <rect class="l-answer" x="9" y="17" width="52" height="9" rx="2" />
+        <rect class="l-pick" x="9.75" y="29.75" width="50.5" height="7.5" rx="1.5" />
+        <rect class="l-key" x="11.75" y="19" width="5" height="5" />
+        <rect class="l-pick-key" x="11.75" y="31" width="5" height="5" />
+        <rect class="l-button" x="9" y="42" width="24" height="9" rx="2" />
+        <circle class="l-a" cx="76" cy="17" r="7.5" />
+        <path class="l-dots" d="M73.5 14.5h0M78.5 14.5h0M73.5 19.5h0M78.5 19.5h0" />
+        <circle class="l-b" cx="80" cy="38" r="7.5" />
+        <path class="l-stripes" d="M75 40.5L82.5 33M77.5 43L85 35.5" />
+      </symbol>
       <symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 7v5l3 2M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18z" /></symbol>
       <symbol id="i-lock" viewBox="0 0 24 24"><path d="M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z" /></symbol>
       <symbol id="i-tick" viewBox="0 0 24 24"><path d="M4 13l5 5L20 6" /></symbol>
@@ -181,6 +197,13 @@
           <button type="submit" class="small-btn" id="pickBtn">Set pick time</button>
           <p class="hint" id="pickTimeNote"></p>
         </form>
+        <fieldset class="looks" id="lookBox" aria-describedby="lookNote">
+          <legend>Look</legend>
+          <label class="look"><svg data-look="primer" viewBox="0 0 96 60" aria-hidden="true"><use href="#lookArt" /></svg><span><input type="radio" name="look" value="primer" checked /> Maths primer</span></label>
+          <label class="look"><svg data-look="road-sign" viewBox="0 0 96 60" aria-hidden="true"><use href="#lookArt" /></svg><span><input type="radio" name="look" value="road-sign" /> Road sign</span></label>
+          <label class="look"><svg data-look="plain" viewBox="0 0 96 60" aria-hidden="true"><use href="#lookArt" /></svg><span><input type="radio" name="look" value="plain" /> Plain</span></label>
+        </fieldset>
+        <p class="hint" id="lookNote"></p>
       </section>
 
       <section class="block" aria-labelledby="namesTitle">
