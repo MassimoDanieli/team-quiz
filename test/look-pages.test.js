@@ -82,11 +82,11 @@ for (const pickFirst of [false, true])
       await open('guide.html');
       await run('sessionStorage.clear(); localStorage.clear(); true');
       await send('Network.clearBrowserCache');
-      host.emit('host:endMatch');
-      host.emit('host:reset');
-      host.emit('host:setLook', { look: 'primer' });
-      host.emit('host:setPickFirst', { on: pickFirst });
-      host.emit('host:setWinScore', { score: 5 });
+      // The server ignores a connection that sends more than 25 messages in a second.
+      await new Promise((r) => setTimeout(r, 500));
+      if (host.state.phase !== 'login') host.emit('host:reset');
+      if (host.state.look !== 'primer') host.emit('host:setLook', { look: 'primer' });
+      if (host.state.pickFirst !== pickFirst) host.emit('host:setPickFirst', { on: pickFirst });
       if (!tom) tom = connect('player:join', { playerId: 'tom', name: 'Tom', code });
       const ready = () =>
         host.state.phase === 'login' &&

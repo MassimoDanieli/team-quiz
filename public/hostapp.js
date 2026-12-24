@@ -541,6 +541,10 @@ numberForm('pickForm', 'pickInput', 'pickTimeNote', 20, 120, (seconds) =>
   socket.emit('host:setPickSeconds', { seconds })
 );
 $('pickBox').onchange = () => socket.emit('host:setPickFirst', { on: $('pickBox').checked });
+// One choice of three. Named here: no field has a name before its script is there.
+$('lookBox')
+  .querySelectorAll('input')
+  .forEach((radio) => (radio.name = 'look'));
 $('lookBox').onchange = (e) => socket.emit('host:setLook', { look: e.target.value });
 
 $('namesForm').onsubmit = (e) => {
