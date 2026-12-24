@@ -116,6 +116,16 @@ for (const pickFirst of [false, true])
       host.emit('host:setLook', { look: name });
       await until(() => host.state.look === name, 'the server has it');
     };
+    // While an answer is shown: it waits for the next question.
+    const setNextLook = async (name) => {
+      host.emit('host:setLook', { look: name });
+      await until(() => host.state.nextLook === name, 'the server has it');
+    };
+    const nextQuestion = async () => {
+      const { questionNumber } = host.state;
+      host.emit('host:next');
+      await until(() => host.state.questionNumber > questionNumber, 'the next question');
+    };
     async function join() {
       await open('?room=' + code);
       await run(`document.getElementById('nameInput').value = 'Giulia';
@@ -178,26 +188,32 @@ for (const pickFirst of [false, true])
         assert.ok(!fonts.includes(font === 'inter' ? 'overpass' : 'inter'), String(fonts));
       });
 
-      test(`${name}: changed while the answer is on screen`, async () => {
+      test(`${name}: chosen while the answer is on screen, it comes with the next question`, async () => {
         await join();
         await until(() => shown('gameScreen'), 'in the game');
         await play('reveal');
         await until(() => shown('result'), 'the answer');
         await run(`document.getElementById('soundToggle').focus(); true`);
-        await setLook(name);
-        await until(async () => (await look()) === name, 'the new look');
-        const own = await run(`(() => {
-          const font = getComputedStyle(document.body).fontFamily.split(',')[0];
-          return document.fonts.check('700 16px ' + font) && font;
-        })()`);
-        assert.strictEqual(own, { 'road-sign': 'Overpass', plain: 'Inter' }[name], 'at once');
-        await until(fits, 'everything still fits');
+        const place = () => run(`[scrollY, $('result').getBoundingClientRect().bottom] + ''`);
+        const was = await place();
+        await setNextLook(name);
+        await until(() => fonts.filter((f) => f === font).length === 2, 'its font comes already');
+        await until(() => run(`document.fonts.status === 'loaded'`), 'fonts');
+        assert.deepStrictEqual(await frames(), ['form primer', 'game primer'], 'nothing changes');
+        assert.strictEqual(await place(), was, 'nothing moves');
+        await until(fits, 'everything is on screen');
         assert.strictEqual(await run('document.activeElement.id'), 'soundToggle');
+
+        await nextQuestion();
+        await until(() => run(`prev.phase === 'question'`), 'the next question');
+        assert.strictEqual(await look(), name);
+        // Never the new question in the old look.
         assert.deepStrictEqual(await frames(), ['form primer', 'game primer', 'game ' + name]);
-        // And back.
+        // After the match it changes at once.
+        host.emit('host:endMatch');
+        await until(() => run(`prev.phase === 'gameover'`), 'the end');
         await setLook('primer');
         await until(async () => (await look()) === 'primer', 'Maths primer again');
-        await until(fits, 'everything still fits');
       });
 
       test(`${name}: on a slow network the form waits for the font`, async () => {
@@ -252,8 +268,13 @@ for (const pickFirst of [false, true])
         await until(() => shown('why'), 'the answer');
         const whole = () => run('stage.scrollHeight <= stage.clientHeight');
         const other = name === 'plain' ? 'road-sign' : 'plain';
-        await setLook(other);
+        await setNextLook(other);
+        await until(() => run(`prev.nextLook === '${other}'`), 'the page knows');
+        assert.strictEqual(await look(), name, 'not yet');
+        await nextQuestion();
         await until(async () => (await look()) === other, 'changed');
+        host.emit('host:reveal');
+        await until(() => shown('why'), 'the next answer');
         await until(whole, 'it fits');
         await reload();
         await until(() => shown('why'), 'back at the answer');
@@ -326,11 +347,23 @@ for (const pickFirst of [false, true])
       await until(() => run(`document.getElementById('lookBox').disabled`), 'not in a question');
       host.emit('host:reveal');
       await until(() => run(`!document.getElementById('lookBox').disabled`), 'after it');
+      const note = () => run(`document.getElementById('lookNote').textContent`);
+      assert.match(await note(), /^From the next question\./);
+      assert.strictEqual(await choice(), 'plain');
+      await run(`document.querySelector('#lookBox [value="road-sign"]').click()`);
+      await until(() => tom.state.nextLook === 'road-sign', 'the players’ pages know');
+      assert.strictEqual(tom.state.look, 'plain');
+      assert.strictEqual(await choice(), 'road-sign', 'the choice stays visible');
+      await nextQuestion();
+      assert.strictEqual(tom.state.look, 'road-sign');
+      host.emit('host:endMatch');
+      await until(() => host.state.phase === 'gameover', 'the end');
+      await until(async () => !/next question/.test(await note()), 'at once again');
       ada.emit('player:leave');
       for (const page of ['guide.html', 'tech.html', 'admin.html']) {
         await open(page);
         assert.strictEqual(await look(), 'primer');
-        assert.match(await panel(), /^rgb\(227, 241, 231\),Andika/);
+        assert.match(await panel(), /^rgb\(227, 241, 231\),"Quiz Andika"/);
       }
       assert.deepStrictEqual([...new Set(fonts)], ['andika'], 'not even for the previews');
     });

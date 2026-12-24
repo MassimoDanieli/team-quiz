@@ -423,14 +423,18 @@ socket.on('state', (s) => {
 function showState(s) {
   render(s);
   gameLook.change(s.look);
+  gameLook.prepare(s.nextLook);
   gameLook.remember(placeCode, s.look, s.requiresPassword);
 }
-// Another look has letters of another width. Who was reading on stays there.
+// Another font has letters of another width. Who has scrolled stays there; otherwise the
+// answer and its explanation are brought on screen again.
 gameLook.onChange = () => {
   const at = scrollY;
   const seen = whySeen;
+  const placed = prev && prev.phase === 'reveal' && at === revealAt;
+  if (placed) scrollTo(0, 0);
   refit(true);
-  if (!at) return;
+  if (!at || placed) return;
   whySeen = seen;
   scrollTo(0, at);
   if (prev && prev.phase === 'reveal') updateWhyMore();
@@ -531,8 +535,10 @@ function render(s) {
   // Starts again for a new question; after that only shrinks, so nothing jumps.
   if (s.phase === 'question') fitQuestion(s, team, isOpen(s, team), newQuestion || newStep);
 
+  // The browser mustn't shift the page by itself here: that would look like a reader's scroll.
+  document.documentElement.style.overflowAnchor = s.phase === 'reveal' ? 'none' : '';
   if (s.phase === 'reveal' && revealed) {
-    if (newPhase) showReveal();
+    if (newPhase) placeReveal();
     updateWhyMore();
   }
   if (s.phase !== 'reveal') show('whyMore', false);
@@ -560,6 +566,11 @@ function sizeQuestion(step) {
 // past the question, but keep the correct answer in view: a cue then leads to the
 // rest. The verdict is always shown.
 let whySeen = false;
+let revealAt = 0; // where that put the page
+function placeReveal() {
+  showReveal();
+  revealAt = scrollY;
+}
 function showReveal() {
   whySeen = false;
   const view = document.documentElement.clientHeight;
@@ -966,7 +977,7 @@ function fitQuestion(s, team, open, fresh) {
 function refit(fresh) {
   if (!prev || $('qpanel').hidden) return;
   if (prev.phase === 'reveal') {
-    if (fresh && !$('result').hidden) showReveal();
+    if (fresh && !$('result').hidden) placeReveal();
     updateWhyMore();
   }
   if (prev.phase !== 'question') return;
@@ -990,19 +1001,28 @@ let hiddenAnswers = [];
 // The bar as it is without the cue. The cue stays in the page, to keep its focus.
 function plainBar() {
   $('actRow').removeAttribute('data-more');
+  $('actRow').removeAttribute('data-tight');
   $('moreBtn').style.position = 'absolute';
 }
 const answerEnd = (el) =>
   Math.max(...[...el.children].map((part) => part.getBoundingClientRect().bottom));
 
+function coveredAnswers() {
+  const top = $('actRow').getBoundingClientRect().top;
+  return [...document.querySelectorAll('#qoptions .answer')].filter(
+    (el) => answerEnd(el) > top + 1
+  );
+}
+
 function updateMore() {
   if (!$('actRow').getClientRects().length) return;
   plainBar();
-  const top = $('actRow').getBoundingClientRect().top;
   const before = hiddenAnswers;
-  hiddenAnswers = [...document.querySelectorAll('#qoptions .answer')].filter(
-    (el) => answerEnd(el) > top + 1
-  );
+  hiddenAnswers = coveredAnswers();
+  if (hiddenAnswers.length && !$('warn').hidden) {
+    $('actRow').setAttribute('data-tight', '');
+    hiddenAnswers = coveredAnswers();
+  }
   if (!hiddenAnswers.length && scrollY > 0) moreSeen = true;
   const on = hiddenAnswers.length > 0 && !moreSeen;
   const hadFocus = document.activeElement === $('moreBtn');

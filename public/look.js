@@ -5,7 +5,9 @@
 // lettering is there, so that everything changes in one go.
 // Loaded in the head: after a refresh the page starts in the look it had.
 window.gameLook = (() => {
-  const FONTS = { primer: 'Andika', 'road-sign': 'Overpass', plain: 'Inter' };
+  // Names of our own: with a font's real name, a copy installed on the computer would
+  // count as loaded, and the page would be measured before ours is there.
+  const FONTS = { primer: 'Quiz Andika', 'road-sign': 'Quiz Overpass', plain: 'Quiz Inter' };
   const WAIT = 3000; // on a slow network: the look then comes first, its font later
   const root = document.documentElement;
   const theme = document.querySelector('meta[name="theme-color"]');
@@ -23,7 +25,7 @@ window.gameLook = (() => {
   }
 
   // The first name is enough: the others are what stands in for it.
-  const faces = (name) => [400, 700].map((weight) => `${weight} 1em ${FONTS[name]}`);
+  const faces = (name) => [400, 700].map((weight) => `${weight} 1em '${FONTS[name]}'`);
 
   // Calls `then` as soon as the page looks like that: at once if it already does.
   function change(name, then = () => {}) {
@@ -48,10 +50,18 @@ window.gameLook = (() => {
     const late = setTimeout(show, WAIT);
     Promise.allSettled(faces(name).map((face) => document.fonts.load(face))).then(() => {
       clearTimeout(late);
-      if (shown === name)
-        api.onChange(); // its stand-in was of another size
-      else show();
+      if (shown !== name) show();
     });
+  }
+
+  // The stand-in was of another size: fit again whenever a font of this look comes in.
+  document.fonts.addEventListener('loadingdone', (e) => {
+    if (e.fontfaces.some((face) => face.family.includes(FONTS[shown]))) api.onChange();
+  });
+
+  // Gets the lettering of a look that is about to be used.
+  function prepare(name) {
+    if (Object.hasOwn(FONTS, name)) faces(name).forEach((face) => document.fonts.load(face));
   }
 
   // Back to the join form.
@@ -79,6 +89,6 @@ window.gameLook = (() => {
     draw(name);
   }
 
-  const api = { change, reset, remember, onChange() {} };
+  const api = { change, prepare, reset, remember, onChange() {} };
   return api;
 })();

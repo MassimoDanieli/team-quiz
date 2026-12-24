@@ -11,15 +11,15 @@ async function wear(look) {
   const primer = document.documentElement.dataset.look === undefined;
   const drawn = new Promise((resolve) => gameLook.change(look, resolve));
   await drawn;
-  const font = getComputedStyle(document.body).fontFamily.split(',')[0];
-  await Promise.all([400, 700].map((weight) => document.fonts.load(`${weight} 1em ${font}`)));
+  const font = getComputedStyle(document.body).fontFamily.split(',')[0].replace(/"/g, '');
+  await Promise.all([400, 700].map((weight) => document.fonts.load(`${weight} 1em '${font}'`)));
   const loaded = [...document.fonts].filter(
-    (f) => f.family === font && f.status === 'loaded'
+    (f) => f.family.replace(/"/g, '') === font && f.status === 'loaded'
   ).length;
   return { primer, look: document.documentElement.dataset.look || 'primer', font, loaded };
 }
 
-const FONTS = { primer: 'Andika', 'road-sign': 'Overpass', plain: 'Inter' };
+const FONTS = { primer: 'Quiz Andika', 'road-sign': 'Quiz Overpass', plain: 'Quiz Inter' };
 async function putOn({ run }, look) {
   const got = await run(`(${wear})('${look}')`);
   assert.deepStrictEqual(got, { primer: true, look, font: FONTS[look], loaded: 2 });

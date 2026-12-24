@@ -450,10 +450,11 @@ function renderSettings(s) {
   $('lookBox').disabled = playing;
   $('lookBox')
     .querySelectorAll('input')
-    .forEach((radio) => (radio.checked = radio.value === s.look));
+    .forEach((radio) => (radio.checked = radio.value === (s.nextLook || s.look)));
   setText(
     'lookNote',
-    'For the players’ pages and the big screen. This panel stays as it is.' +
+    (s.phase === 'reveal' ? 'From the next question. ' : '') +
+      'For the players’ pages and the big screen. This panel stays as it is.' +
       (playing ? ' You can change it again once the answer is shown.' : '')
   );
 

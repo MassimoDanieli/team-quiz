@@ -41,6 +41,7 @@ class GameEngine {
     this.pickFirst = false;
     this.pickSeconds = 45;
     this.look = LOOKS[0]; // like the settings above, it stays for the next match
+    this.nextLook = null; // chosen while an answer is shown
     this.defaultStack = order[0];
     this.tierCounts = {};
     for (const id of order) {
@@ -213,6 +214,7 @@ class GameEngine {
   _nextQuestion() {
     const g = this.game;
     const set = this.sets[g.stackId] || this.sets[this.defaultStack];
+    this._takeNextLook();
     g.current = this._draw(set);
     g.currentSetId = set.id;
     g.votes = { A: null, B: null };
@@ -346,11 +348,19 @@ class GameEngine {
     return true;
   }
 
-  // How the players' pages and the big screen look. Never while a question is open.
+  // How the players' pages and the big screen look. Never while a question is open, and
+  // while its answer is shown only from the next one: nothing moves while people read.
   setLook(look) {
-    if (!LOOKS.includes(look) || this.game.phase === 'question') return false;
-    this.look = look;
+    const { phase } = this.game;
+    if (!LOOKS.includes(look) || phase === 'question') return false;
+    this.nextLook = look;
+    if (phase !== 'reveal' || look === this.look) this._takeNextLook();
     return true;
+  }
+
+  _takeNextLook() {
+    this.look = this.nextLook || this.look;
+    this.nextLook = null;
   }
 
   reveal() {
@@ -402,6 +412,7 @@ class GameEngine {
     const b = g.teams.B.score;
     g.winner = a > b ? 'A' : b > a ? 'B' : null;
     g.endedByHost = true;
+    this._takeNextLook();
     g.deadline = null;
     this._clearPicks();
     g.phase = 'gameover';
@@ -480,6 +491,7 @@ class GameEngine {
     g.deadline = null;
     g.currentSetId = null;
     g.endedByHost = false;
+    this._takeNextLook();
     this._clearPicks();
     g.phase = 'login';
   }
@@ -567,6 +579,7 @@ class GameEngine {
       pickFirst: this.pickFirst,
       pickSeconds: this.pickSeconds,
       look: this.look,
+      nextLook: this.nextLook,
       currentSetId: g.currentSetId,
       endedByHost: g.endedByHost
     };

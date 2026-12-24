@@ -52,9 +52,37 @@ describe('the look of a game', () => {
       e.reveal();
       assert.ok(e.setLook('road-sign'), 'the answer is on screen');
       e.endMatch();
+      assert.strictEqual(e.look, 'road-sign', 'the match is over');
       assert.ok(e.setLook('plain'), 'after the match');
+      assert.strictEqual(e.look, 'plain', 'at once');
       e.resetMatch();
       assert.strictEqual(e.look, 'plain', 'it stays for the next match');
+    }
+  });
+
+  test('chosen while an answer is shown, it waits for the next question', () => {
+    for (const after of ['next', 'endMatch', 'resetMatch']) {
+      const e = engine();
+      const looks = () => {
+        const [host, player] = ['host', 'player'].map((role) => e.publicState(role));
+        assert.deepStrictEqual([player.look, player.nextLook], [host.look, host.nextLook]);
+        return [host.look, host.nextLook];
+      };
+      e.drawTeams();
+      e.start();
+      e.game.current.correct = 0;
+      e.reveal();
+      assert.strictEqual(e.game.phase, 'reveal');
+      assert.ok(e.setLook('plain'));
+      assert.deepStrictEqual(looks(), ['primer', 'plain']);
+      assert.ok(e.setLook('primer'), 'the host changes their mind');
+      assert.deepStrictEqual(looks(), ['primer', null]);
+      e.setLook('plain');
+      e.setLook('road-sign');
+      assert.deepStrictEqual(looks(), ['primer', 'road-sign']);
+      e[after]();
+      assert.notStrictEqual(e.game.phase, 'reveal');
+      assert.deepStrictEqual(looks(), ['road-sign', null], after);
     }
   });
 

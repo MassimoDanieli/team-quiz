@@ -154,6 +154,7 @@ socket.on('state', (s) => {
 function showState(s) {
   render(s);
   gameLook.change(s.look);
+  gameLook.prepare(s.nextLook);
   gameLook.remember(myCode, s.look, s.requiresPassword);
 }
 gameLook.onChange = () => prev && render(prev);
