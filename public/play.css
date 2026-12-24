@@ -65,6 +65,7 @@
   --key-line: currentColor;
   --key-round: 50%;
   --pick: var(--paper);
+  --pick-hover: var(--hover);
   --pick-line: var(--on-paper);
   --pick-key: var(--on-paper);
   --on-pick-key: var(--paper);
@@ -130,6 +131,7 @@
   --key-line: #ffd02e;
   --key-round: 0.2em;
   --pick: #ffd02e;
+  --pick-hover: var(--pick);
   --on-pick-key: #ffd02e;
   --locked: #06170f;
   --locked-line: #ffd02e;
@@ -165,6 +167,7 @@
   --answer-line: #7d879c;
   --hover: #f5f7ff;
   --pick: #e8edff;
+  --pick-hover: var(--pick);
   --pick-line: #2a4fd6;
   --pick-key: #2a4fd6;
   --locked: #1f3db0;
@@ -370,6 +373,7 @@ label.answer { cursor: pointer; }
 label.answer:hover { background: var(--hover); }
 label.answer input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 label.answer:has(:checked) { background: var(--pick); border-color: var(--pick-line); box-shadow: inset 0 0 0 4px var(--pick-line); }
+label.answer:has(:checked):hover { background: var(--pick-hover); }
 label.answer:has(:checked) .key { background: var(--pick-key); color: var(--on-pick-key); border-color: var(--pick-key); }
 label.answer:has(:focus-visible) { outline: 4px solid var(--focus); outline-offset: 3px; }
 
