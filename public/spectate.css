@@ -27,6 +27,7 @@ html { overflow-y: auto; } /* a slide: it fills the screen */
   .big .conn { flex: none; font-size: calc(var(--u) * 1.8); padding-block: calc(var(--u) * 0.5); }
 
   .big .game { flex: 1; min-height: 0; grid-template: minmax(0, 1fr) / minmax(0, 1fr) calc(var(--u) * 21); gap: calc(var(--u) * 3); padding-block: calc(var(--u) * 1.5); }
+  [data-look='plain'] .big { --card: calc(var(--u) * 0.6); }
   .big .game[data-wide] { grid-template-columns: minmax(0, 1fr); }
   .big .stage {
     --s: calc(var(--u) * var(--fit, 1));

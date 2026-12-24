@@ -199,6 +199,8 @@ function clearGame() {
 
 function leaveGame(msg) {
   const wasIn = joined;
+  entering = false;
+  gameLook.reset();
   askLeave(false);
   show('inviteAsk', false);
   moving = false;
@@ -239,6 +241,7 @@ socket.on('connect_error', () => {
 
 socket.on('disconnect', () => {
   moving = false;
+  entering = false; // the join is sent again
   if (!joined) return;
   show('conn', true);
   announce('Connection lost. Reconnecting.');
@@ -358,7 +361,24 @@ $('inviteGo').onclick = () => {
   socket.emit('player:join', { playerId, name: myName, password: myPassword, code });
 };
 
-socket.on('joined', ({ publicId, name, code, pick = null } = {}) => {
+// The server's answer can come before the lettering of the game's look: the form then
+// stays a moment longer, so that the game is never seen in another look.
+let entering = false;
+let heldState = null;
+socket.on('joined', (place = {}) => {
+  if (!$('gameScreen').hidden) return enterGame(place);
+  entering = true;
+  heldState = null;
+  gameLook.change(place.look, () => {
+    if (!entering) return;
+    entering = false;
+    enterGame(place);
+    if (heldState) showState(heldState);
+    heldState = null;
+  });
+});
+
+function enterGame({ publicId, name, code, pick = null }) {
   if (!$('conn').hidden) {
     show('conn', false);
     announce('Connected again.');
@@ -391,11 +411,30 @@ socket.on('joined', ({ publicId, name, code, pick = null } = {}) => {
     show('inviteAsk', false);
     setUrlCode(placeCode);
   }
-});
+}
 
 socket.on('state', (s) => {
-  if (joined) render(s);
+  if (entering) {
+    heldState = s;
+    return;
+  }
+  if (joined) showState(s);
 });
+function showState(s) {
+  render(s);
+  gameLook.change(s.look);
+  gameLook.remember(placeCode, s.look, s.requiresPassword);
+}
+// Another look has letters of another width. Who was reading on stays there.
+gameLook.onChange = () => {
+  const at = scrollY;
+  const seen = whySeen;
+  refit(true);
+  if (!at) return;
+  whySeen = seen;
+  scrollTo(0, at);
+  if (prev && prev.phase === 'reveal') updateWhyMore();
+};
 
 // The server's answer to a first pick.
 socket.on('pick', ({ question, saved, answer }) => {

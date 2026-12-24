@@ -11,6 +11,21 @@
 @font-face { font-family: 'Andika Fallback'; font-weight: 400; src: local('Arial'), local('ArialMT'), local('Liberation Sans'), local('Arimo'); size-adjust: 104.5%; ascent-override: 116.7%; descent-override: 37.3%; line-gap-override: 0%; }
 @font-face { font-family: 'Andika Fallback'; font-weight: 700; src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('Arimo Bold'); size-adjust: 102%; ascent-override: 119.6%; descent-override: 38.2%; line-gap-override: 0%; }
 
+/* The lettering of the other looks. A browser downloads a font only when a page uses
+   it. Overpass has a very wide "·", so that one comes from the font behind it. */
+@font-face { font-family: Overpass; font-weight: 400; font-display: swap; src: url('/fonts/overpass-400-latin-ext.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: Overpass; font-weight: 400; font-display: swap; src: url('/fonts/overpass-400-latin.woff2') format('woff2'); unicode-range: U+0000-00B6, U+00B8-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: Overpass; font-weight: 700; font-display: swap; src: url('/fonts/overpass-700-latin-ext.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: Overpass; font-weight: 700; font-display: swap; src: url('/fonts/overpass-700-latin.woff2') format('woff2'); unicode-range: U+0000-00B6, U+00B8-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: Inter; font-weight: 400; font-display: swap; src: url('/fonts/inter-400-latin-ext.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: Inter; font-weight: 400; font-display: swap; src: url('/fonts/inter-400-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: Inter; font-weight: 700; font-display: swap; src: url('/fonts/inter-700-latin-ext.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: Inter; font-weight: 700; font-display: swap; src: url('/fonts/inter-700-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Overpass Fallback'; font-weight: 400; src: local('Arial'), local('ArialMT'), local('Liberation Sans'), local('Arimo'); size-adjust: 100.5%; ascent-override: 87.9%; descent-override: 38.1%; line-gap-override: 0%; }
+@font-face { font-family: 'Overpass Fallback'; font-weight: 700; src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('Arimo Bold'); size-adjust: 97.5%; ascent-override: 90.6%; descent-override: 39.3%; line-gap-override: 0%; }
+@font-face { font-family: 'Inter Fallback'; font-weight: 400; src: local('Arial'), local('ArialMT'), local('Liberation Sans'), local('Arimo'); size-adjust: 106.9%; ascent-override: 90.6%; descent-override: 22.5%; line-gap-override: 0%; }
+@font-face { font-family: 'Inter Fallback'; font-weight: 700; src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('Arimo Bold'); size-adjust: 102%; ascent-override: 95%; descent-override: 23.6%; line-gap-override: 0%; }
+
 /* Everything a look may change: colours, lettering, borders and team patterns.
    These values are Maths primer. */
 :root,
@@ -88,6 +103,84 @@
 @media (min-width: 106rem) {
   :root { --q: 4.25rem; --a: 2.75rem; --body: 1.625rem; --pad: 4rem; }
 }
+
+/* ---- The other looks ---- the same names with other values. look.js puts the name on
+   the page; src/validation.js has the list. The host panel uses them for its previews. */
+
+/* Yellow means "selected" or "press here", so revealed answers have dark letter squares. */
+[data-look='road-sign'] {
+  --font: Overpass, 'Overpass Fallback', Arial, sans-serif;
+  --w-answer: 700;
+  --ground: #14472f;
+  --page-ink: #fff;
+  --on-paper: #0b1f15;
+  --soft: #fff7d9;
+  --rule: #8fb8a2;
+  --mark: #ffd02e;
+  --on-mark: #0b1f15;
+  --thumb: #8fb8a2;
+  --track: #06170f; /* darker than the page, so the scrollbar stands out from it */
+  --bar: #14472f;
+  --bar-line: -2px 0 #fff;
+  --btn: #ffd02e;
+  --on-btn: #0b1f15;
+  --btn-hover: #ffe07a;
+  --hover: #fff7d9;
+  --key: #ffd02e;
+  --key-line: #ffd02e;
+  --key-round: 0.2em;
+  --pick: #ffd02e;
+  --on-pick-key: #ffd02e;
+  --locked: #06170f;
+  --locked-line: #ffd02e;
+  --done-key: #0b1f15;
+  --on-done-key: #fff;
+  --done-key-line: #0b1f15;
+  --right: #c6f0d2;
+  --wrong-bg: #fde7e3;
+  --page-wrong: #ffc9bf;
+  --team-a: #7cc7ff;
+  --team-a-dots: #0b1f15;
+  --team-b: #ff9340;
+  --team-b-stripes: #0b1f15;
+  --foot: 0.625rem;
+}
+/* The thin border of a road sign, over the edge of the window */
+[data-look='road-sign'] body::after { content: ''; position: fixed; inset: 3px; border: 2px solid #fff; border-radius: 0.875rem; box-shadow: 0 0 0 2rem var(--ground); pointer-events: none; z-index: 9; }
+
+/* "Plain" in the host panel */
+[data-look='plain'] {
+  --font: Inter, 'Inter Fallback', system-ui, sans-serif;
+  --ground: #edf0f7;
+  --stage: #fff;
+  --note: #edf0f7;
+  --page-ink: #172033;
+  --on-paper: #172033;
+  --rule: #7d879c;
+  --bar: #fff;
+  --on-bar: #172033;
+  --bar-line: -1px 0 #cdd3e0;
+  --btn: #2a4fd6;
+  --btn-hover: #1f3db0;
+  --answer-line: #7d879c;
+  --hover: #f5f7ff;
+  --pick: #e8edff;
+  --pick-line: #2a4fd6;
+  --pick-key: #2a4fd6;
+  --locked: #1f3db0;
+  --right: #d3f3dd;
+  --wrong: #ad2318;
+  --wrong-bg: #fdeae8;
+  --team-a: #9c2a86;
+  --team-b: #f2a51f;
+  --team-b-stripes: #172033;
+  --card: 0.75rem;
+}
+@media (min-width: 40rem) {
+  [data-look='plain'] { --card: 1.25rem; }
+}
+/* The white card behind the question, drawn outwards so that it takes no room */
+[data-look='plain'] .stage { background: var(--stage); box-shadow: 0 0 0 var(--card) var(--stage); border-radius: 0.25rem; }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 [hidden] { display: none !important; }

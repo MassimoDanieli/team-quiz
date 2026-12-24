@@ -4,12 +4,14 @@
 
 const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert');
+const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 const { io } = require('socket.io-client');
 const { Server } = require('socket.io');
 
 const { GameEngine } = require('../src/game');
+const { LOOKS } = require('../src/validation');
 const { RoomManager } = require('../src/rooms');
 const { loadSets } = require('../src/questions');
 const admins = require('../src/admins');
@@ -61,6 +63,12 @@ describe('the look of a game', () => {
     for (const bad of [undefined, null, '', 'Plain', 'usual', 'toString', ['plain'], {}, 1])
       assert.strictEqual(e.setLook(bad), false);
     assert.strictEqual(e.look, 'primer');
+  });
+
+  test('every look but the default has its values in play.css', () => {
+    const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'play.css'), 'utf8');
+    const named = [...css.matchAll(/^\[data-look='([^']+)'\] \{/gm)].map((m) => m[1]);
+    assert.deepStrictEqual([...new Set(named)], LOOKS.slice(1));
   });
 });
 

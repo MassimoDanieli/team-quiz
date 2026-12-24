@@ -85,6 +85,8 @@ function showDisplay(on) {
   show('joinScreen', !on);
   show('conn', false);
   if (!on) {
+    entering = false;
+    gameLook.reset();
     prev = null;
     updateCountdown(null);
   }
@@ -101,6 +103,7 @@ socket.on('connect_error', () => {
 });
 
 socket.on('disconnect', () => {
+  entering = false; // the join is sent again
   if (!showing) return;
   show('conn', true);
   announce('Connection lost. Reconnecting.');
@@ -112,12 +115,28 @@ socket.on('spectateError', ({ reason }) => {
   joinError(reason || 'Could not join.');
 });
 
-socket.on('spectating', ({ code }) => {
+// Waits for the lettering of the game's look, so that it is never seen in another one.
+let entering = false;
+let heldState = null;
+socket.on('spectating', ({ code, look: name }) => {
+  if (showing) return enterGame(code);
+  entering = true;
+  heldState = null;
+  gameLook.change(name, () => {
+    if (!entering) return;
+    entering = false;
+    enterGame(code);
+    if (heldState) showState(heldState);
+    heldState = null;
+  });
+});
+
+function enterGame(code) {
   if (!$('conn').hidden) announce('Connected again.');
   showDisplay(true);
   setText('roomCode', code);
   setText('lobbyCode', code);
-});
+}
 
 socket.on('roomClosed', () => {
   showDisplay(false);
@@ -126,8 +145,18 @@ socket.on('roomClosed', () => {
 });
 
 socket.on('state', (s) => {
-  if (showing) render(s);
+  if (entering) {
+    heldState = s;
+    return;
+  }
+  if (showing) showState(s);
 });
+function showState(s) {
+  render(s);
+  gameLook.change(s.look);
+  gameLook.remember(myCode, s.look, s.requiresPassword);
+}
+gameLook.onChange = () => prev && render(prev);
 
 // ---- Rendering ----
 function render(s) {
