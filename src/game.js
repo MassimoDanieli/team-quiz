@@ -3,7 +3,7 @@
 const crypto = require('crypto');
 const { shuffle } = require('./util');
 const { pickTwoNames } = require('./teamNames');
-const { cleanName, validAnswer } = require('./validation');
+const { cleanName, validAnswer, LOOKS } = require('./validation');
 
 // Bounds for the host-configurable target score. Below 1 is meaningless; above
 // 20 the match no longer fits a single session.
@@ -40,6 +40,8 @@ class GameEngine {
     this.timerSeconds = Number.isInteger(timerSeconds) ? timerSeconds : 60;
     this.pickFirst = false;
     this.pickSeconds = 45;
+    this.look = LOOKS[0]; // like the settings above, it stays for the next match
+    this.nextLook = null; // chosen while an answer is shown
     this.defaultStack = order[0];
     this.tierCounts = {};
     for (const id of order) {
@@ -212,6 +214,7 @@ class GameEngine {
   _nextQuestion() {
     const g = this.game;
     const set = this.sets[g.stackId] || this.sets[this.defaultStack];
+    this._takeNextLook();
     g.current = this._draw(set);
     g.currentSetId = set.id;
     g.votes = { A: null, B: null };
@@ -345,6 +348,21 @@ class GameEngine {
     return true;
   }
 
+  // How the players' pages and the big screen look. Never while a question is open, and
+  // while its answer is shown only from the next one: nothing moves while people read.
+  setLook(look) {
+    const { phase } = this.game;
+    if (!LOOKS.includes(look) || phase === 'question') return false;
+    this.nextLook = look;
+    if (phase !== 'reveal' || look === this.look) this._takeNextLook();
+    return true;
+  }
+
+  _takeNextLook() {
+    this.look = this.nextLook || this.look;
+    this.nextLook = null;
+  }
+
   reveal() {
     const g = this.game;
     if (!g.current) return;
@@ -394,6 +412,7 @@ class GameEngine {
     const b = g.teams.B.score;
     g.winner = a > b ? 'A' : b > a ? 'B' : null;
     g.endedByHost = true;
+    this._takeNextLook();
     g.deadline = null;
     this._clearPicks();
     g.phase = 'gameover';
@@ -472,6 +491,7 @@ class GameEngine {
     g.deadline = null;
     g.currentSetId = null;
     g.endedByHost = false;
+    this._takeNextLook();
     this._clearPicks();
     g.phase = 'login';
   }
@@ -558,6 +578,8 @@ class GameEngine {
       timerSeconds: this.timerSeconds,
       pickFirst: this.pickFirst,
       pickSeconds: this.pickSeconds,
+      look: this.look,
+      nextLook: this.nextLook,
       currentSetId: g.currentSetId,
       endedByHost: g.endedByHost
     };

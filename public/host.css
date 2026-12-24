@@ -28,6 +28,31 @@
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin: 0.375rem 0 0.625rem; }
 .setup-col h2 { margin-bottom: 0.25rem; }
 
+/* The look: a small picture beside each name, drawn with that look's own colours */
+.looks legend { margin-bottom: 0.25rem; }
+.panel-page .looks { display: grid; gap: 0.375rem; }
+.panel-page .look { --around: var(--ink); display: flex; align-items: center; gap: 0.75rem; font-weight: 400; cursor: pointer; }
+.look svg { flex: none; width: 6rem; height: 3.75rem; border: 2px solid var(--around); border-radius: 0.375rem; }
+.look:has(:checked) svg { outline: 2px solid var(--around); }
+.look span { display: flex; align-items: center; gap: 0.5rem; }
+.panel-page .look input { width: 1.125rem; height: 1.125rem; margin: 0; }
+.look:has(:checked) { font-weight: 700; }
+.looks:disabled .look { cursor: not-allowed; }
+.l-page { fill: var(--ground); }
+.look [data-look='road-sign'] { --sign: #fff; }
+.l-frame { fill: none; stroke: var(--sign, none); }
+.l-card { fill: var(--stage); }
+.l-text { fill: var(--page-ink); }
+.l-answer { fill: var(--paper); stroke: var(--answer-line); }
+.l-pick { fill: var(--pick); stroke: var(--pick-line); stroke-width: 1.5; }
+.l-key { color: var(--on-paper); fill: var(--key); stroke: var(--key-line); rx: var(--key-round); }
+.l-pick-key { fill: var(--pick-key); rx: var(--key-round); }
+.l-button { fill: var(--btn); }
+.l-a { fill: var(--team-a); stroke: var(--page-ink); }
+.l-b { fill: var(--team-b); stroke: var(--page-ink); }
+.l-dots { stroke: var(--team-a-dots); stroke-width: 2; stroke-linecap: round; }
+.l-stripes { stroke: var(--team-b-stripes); stroke-width: 1.75; }
+
 /* Sharing */
 .room { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.5rem; }
 .room-code { font-weight: 700; }

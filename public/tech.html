@@ -70,6 +70,7 @@
         <li>Both teams see the same question, with four possible answers.</li>
         <li>The answer appears when both teams have locked in, when time runs out, or when the host reveals it. With first picks on, everyone picks alone before that, for 45 seconds by default. The timer is 60 seconds by default; the host can set up to 600 seconds or turn it off.</li>
         <li>Each correct answer scores a point. The first team to reach the target <strong>and</strong> be ahead wins, so level scores play on. The target is 3 by default, and the host can set 1 to 20 before the match.</li>
+        <li>The host can change how the players’ pages and the big screen look: Maths primer, Road sign or Plain. A look chosen while an answer is shown comes with the next question. The game works the same in all three.</li>
         <li>The match ends with a recap of every question. If the host ends it early, the leading team wins, and level scores are a tie.</li>
       </ol>
 
@@ -142,7 +143,7 @@
 
       <h2 id="design">Design system and accessibility</h2>
       <p>
-        The look comes from 1970s maths schoolbooks: two teams are two sets, and the answer appears
+        The default look comes from 1970s maths schoolbooks: two teams are two sets, and the answer appears
         where the circles overlap. It is flat, with ink outlines and large Andika lettering, a
         typeface made for people learning to read. The rules are in <code>DESIGN.md</code>.
       </p>
@@ -174,10 +175,10 @@
         <li><strong>Rules:</strong> scoring, ties, locking, the timer, repeats and hidden answers, without a network.</li>
         <li><strong>Real server:</strong> full games over live connections, sign-in, vote privacy, reconnecting and blocked guessing.</li>
         <li><strong>Redis:</strong> saved data, vote privacy and password changes with a real Redis. These run only when one is provided.</li>
-        <li><strong>Chrome:</strong> the top bar must stay in the same place on every page, and every question must fit on screen without scrolling at five window sizes. This runs only where Chrome is installed.</li>
+        <li><strong>Chrome:</strong> the top bar must stay in the same place on every page, and every question must fit on screen without scrolling at five window sizes, in each of the three looks. Contrast is measured in every look too. This runs only where Chrome is installed.</li>
       </ul>
       <p>
-        On every push and pull request, GitHub Actions checks code style, runs the tests, checks
+        On every pull request, and on every change to the main version, GitHub Actions checks code style, runs the tests, checks
         every question set, then builds the Docker image and starts it. It has no Redis, so the
         Redis tests are skipped there.
       </p>

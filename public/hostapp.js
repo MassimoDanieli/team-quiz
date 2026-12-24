@@ -445,6 +445,19 @@ function renderSettings(s) {
       (midGame ? '. Changes apply from the next question.' : '.')
   );
 
+  // The panel itself always looks the same.
+  const playing = s.phase === 'question';
+  $('lookBox').disabled = playing;
+  $('lookBox')
+    .querySelectorAll('input')
+    .forEach((radio) => (radio.checked = radio.value === (s.nextLook || s.look)));
+  setText(
+    'lookNote',
+    (s.phase === 'reveal' ? 'From the next question. ' : '') +
+      'For the players’ pages and the big screen. This panel stays as it is.' +
+      (playing ? ' You can change it again once the answer is shown.' : '')
+  );
+
   // Refresh a name only when the server's copy changes, so an unsaved edit in
   // one field survives an update that arrives while you type in the other.
   ['A', 'B'].forEach((t) => {
@@ -529,6 +542,11 @@ numberForm('pickForm', 'pickInput', 'pickTimeNote', 20, 120, (seconds) =>
   socket.emit('host:setPickSeconds', { seconds })
 );
 $('pickBox').onchange = () => socket.emit('host:setPickFirst', { on: $('pickBox').checked });
+// One choice of three. Named here: no field has a name before its script is there.
+$('lookBox')
+  .querySelectorAll('input')
+  .forEach((radio) => (radio.name = 'look'));
+$('lookBox').onchange = (e) => socket.emit('host:setLook', { look: e.target.value });
 
 $('namesForm').onsubmit = (e) => {
   e.preventDefault();

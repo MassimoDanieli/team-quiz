@@ -392,6 +392,13 @@ function registerSocketHandlers(io, manager) {
     );
     on('host:setPickFirst', ({ on: wanted }) => asAdmin((e) => e.setPickFirst(wanted)));
     on('host:setPickSeconds', ({ seconds }) => asAdmin((e) => e.setPickSeconds(seconds)));
+    on('host:setLook', ({ look }) =>
+      asAdmin((e) => {
+        if (e.setLook(look)) return true;
+        socket.emit('hostError', { reason: 'The look can’t change while a question is open.' });
+        return false;
+      })
+    );
     // The question number keeps a late click from skipping the next one.
     on('host:startDiscussion', ({ question }) =>
       asAdmin((e) => question === e.game.questionNumber && e.startDiscussion())
@@ -447,6 +454,7 @@ function registerSocketHandlers(io, manager) {
         publicId: res.publicId,
         name: res.name,
         code: c,
+        look: room.engine.look, // so that the page can have its lettering first
         ...(pick === null ? {} : { pick })
       });
       broadcastRoom(c); // includes this socket, with its own team's view
@@ -511,7 +519,7 @@ function registerSocketHandlers(io, manager) {
       socket.data.role = 'spectator';
       socket.data.code = c;
       socket.join(`${c}:players`);
-      socket.emit('spectating', { code: c });
+      socket.emit('spectating', { code: c, look: room.engine.look });
       socket.emit('state', room.engine.publicState('player'));
     });
 

@@ -18,4 +18,8 @@ function validAnswer(a) {
   return Number.isInteger(a) && a >= 0 && a <= 3;
 }
 
-module.exports = { cleanName, validAnswer };
+// The looks a game can have, the first one by default. Each is a block of values in
+// public/play.css.
+const LOOKS = ['primer', 'road-sign', 'plain'];
+
+module.exports = { cleanName, validAnswer, LOOKS };

@@ -85,6 +85,13 @@ Node's built-in runner (`node --test`) covers, among others:
 - **`test/first-picks.test.js`**, **`first-picks-words.test.js`** — the rules of first picks, and every version of the line at the reveal.
 - **`test/first-picks-privacy.test.js`** — reads every message to every page, the logs, the saved files and Redis: nobody may learn someone else's pick.
 - **`test/first-picks-fit-*.test.js`**, **`first-picks-pages.test.js`** — with first picks on, every question fits as well as without them, and always on the big screen.
+- **`test/look.test.js`** — the look of a game on the server: only the three known names, never during a question, and the same for everyone in the game.
+- **`test/look-pages.test.js`** — the look on the real pages: late joiners, refreshes, a change chosen at the reveal and slow networks. The game is never seen in the wrong look, and only the fonts in use are downloaded.
+- **`test/look-fonts.test.js`** — only our own fonts count, also where the same font is installed, and one that comes late leaves everything on screen.
+- **`test/reminder.test.js`** — on small phones, "More answers below" replaces the reminder of the last seconds only while an answer is hidden.
+- **`test/answer-hover.test.js`** — a selected answer under the mouse, in every look.
+- **`test/look-contrast.test.js`** — WCAG AA contrast in every look and every state, measured on the real pages.
+- **`test/look-*-big-screen.test.js`**, **`look-road-sign-*`**, **`look-plain-*`** — every question fits in every look: the fit, reveal and first-picks tests above, run again.
 - **`test/first-picks-flow.test.js`** — a real game with first picks: by keyboard, with a refresh in every step, and from the host panel.
 - **`test/bad-input.test.js`** — every event and web address with values no page would send, and random ones while a match is played: they are refused, and the match goes on.
 - **`test/same-tab.test.js`** — in Chrome: while a page reloads, its old copy doesn't erase the player's place.
@@ -101,7 +108,7 @@ npm run validate      # check every question set (schema + answer-bias guards)
 npm run format:check  # Prettier (check only)
 ```
 
-CI runs lint, format check and tests on every push/PR (`.github/workflows/ci.yml`). The test files are dealt out over six parallel jobs, new files included. There, a missing Chrome is an error, not a skip.
+CI runs lint, format check and tests on every pull request and on `main` (`.github/workflows/ci.yml`). The test files are dealt out over 16 parallel jobs, new files included. There, a missing Chrome is an error, not a skip.
 
 ## Project structure
 
@@ -158,6 +165,8 @@ running. Admins cannot create other admins — only the super-admin can.
    taps the answer, and the team's vote locks.
    With **Pick alone first, then discuss** on (Match settings, before the match), everyone
    first saves a pick of their own. Then each team sees how many chose each answer, not who.
+   **Look** (Match settings) changes how the players' pages and the big screen look: Maths
+   primer, Road sign or Plain. During an answer, it applies from the next question.
 5. When both teams have voted the answer reveals automatically (correct = +1). The host
    can also force **Reveal**, then **Next question**.
 6. First team to the win score while ahead wins. If both tie at the threshold, play

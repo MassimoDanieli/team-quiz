@@ -1,5 +1,7 @@
 'use strict';
 
+const { LOOKS } = require('./validation');
+
 // What a client may send, event by event. Everything that arrives over a socket is
 // read here first, so the handlers only ever see values of the right type and size.
 // An event that isn't in this list can't be registered.
@@ -62,6 +64,7 @@ const MESSAGES = {
   'host:setPickFirst': { fields: { on: oneOf(true, false) }, refusal: ['hostError', INVALID] },
   'host:setPickSeconds': { fields: { seconds: whole(20, 120) }, refusal: ['hostError', INVALID] },
   'host:startDiscussion': { fields: { question: whole(0, 1e6) }, refusal: ['hostError', INVALID] },
+  'host:setLook': { fields: { look: oneOf(...LOOKS) }, refusal: ['hostError', INVALID] },
   'host:setWinScore': { fields: { score: whole(1, 20) }, refusal: ['hostError', WIN_SCORE] },
   'host:setDifficulty': { fields: { tiers }, refusal: ['hostError', INVALID] },
   'host:setName': { fields: { team: oneOf('A', 'B'), name }, refusal: ['hostError', INVALID] },

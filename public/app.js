@@ -199,6 +199,8 @@ function clearGame() {
 
 function leaveGame(msg) {
   const wasIn = joined;
+  entering = false;
+  gameLook.reset();
   askLeave(false);
   show('inviteAsk', false);
   moving = false;
@@ -239,6 +241,7 @@ socket.on('connect_error', () => {
 
 socket.on('disconnect', () => {
   moving = false;
+  entering = false; // the join is sent again
   if (!joined) return;
   show('conn', true);
   announce('Connection lost. Reconnecting.');
@@ -358,7 +361,24 @@ $('inviteGo').onclick = () => {
   socket.emit('player:join', { playerId, name: myName, password: myPassword, code });
 };
 
-socket.on('joined', ({ publicId, name, code, pick = null } = {}) => {
+// The server's answer can come before the lettering of the game's look: the form then
+// stays a moment longer, so that the game is never seen in another look.
+let entering = false;
+let heldState = null;
+socket.on('joined', (place = {}) => {
+  if (!$('gameScreen').hidden) return enterGame(place);
+  entering = true;
+  heldState = null;
+  gameLook.change(place.look, () => {
+    if (!entering) return;
+    entering = false;
+    enterGame(place);
+    if (heldState) showState(heldState);
+    heldState = null;
+  });
+});
+
+function enterGame({ publicId, name, code, pick = null }) {
   if (!$('conn').hidden) {
     show('conn', false);
     announce('Connected again.');
@@ -391,11 +411,34 @@ socket.on('joined', ({ publicId, name, code, pick = null } = {}) => {
     show('inviteAsk', false);
     setUrlCode(placeCode);
   }
-});
+}
 
 socket.on('state', (s) => {
-  if (joined) render(s);
+  if (entering) {
+    heldState = s;
+    return;
+  }
+  if (joined) showState(s);
 });
+function showState(s) {
+  render(s);
+  gameLook.change(s.look);
+  gameLook.prepare(s.nextLook);
+  gameLook.remember(placeCode, s.look, s.requiresPassword);
+}
+// Another font has letters of another width. Who has scrolled stays there; otherwise the
+// answer and its explanation are brought on screen again.
+gameLook.onChange = () => {
+  const at = scrollY;
+  const seen = whySeen;
+  const placed = prev && prev.phase === 'reveal' && at === revealAt;
+  if (placed) scrollTo(0, 0);
+  refit(true);
+  if (!at || placed) return;
+  whySeen = seen;
+  scrollTo(0, at);
+  if (prev && prev.phase === 'reveal') updateWhyMore();
+};
 
 // The server's answer to a first pick.
 socket.on('pick', ({ question, saved, answer }) => {
@@ -492,8 +535,10 @@ function render(s) {
   // Starts again for a new question; after that only shrinks, so nothing jumps.
   if (s.phase === 'question') fitQuestion(s, team, isOpen(s, team), newQuestion || newStep);
 
+  // The browser mustn't shift the page by itself here: that would look like a reader's scroll.
+  document.documentElement.style.overflowAnchor = s.phase === 'reveal' ? 'none' : '';
   if (s.phase === 'reveal' && revealed) {
-    if (newPhase) showReveal();
+    if (newPhase) placeReveal();
     updateWhyMore();
   }
   if (s.phase !== 'reveal') show('whyMore', false);
@@ -521,6 +566,11 @@ function sizeQuestion(step) {
 // past the question, but keep the correct answer in view: a cue then leads to the
 // rest. The verdict is always shown.
 let whySeen = false;
+let revealAt = 0; // where that put the page
+function placeReveal() {
+  showReveal();
+  revealAt = scrollY;
+}
 function showReveal() {
   whySeen = false;
   const view = document.documentElement.clientHeight;
@@ -927,7 +977,7 @@ function fitQuestion(s, team, open, fresh) {
 function refit(fresh) {
   if (!prev || $('qpanel').hidden) return;
   if (prev.phase === 'reveal') {
-    if (fresh && !$('result').hidden) showReveal();
+    if (fresh && !$('result').hidden) placeReveal();
     updateWhyMore();
   }
   if (prev.phase !== 'question') return;
@@ -951,19 +1001,28 @@ let hiddenAnswers = [];
 // The bar as it is without the cue. The cue stays in the page, to keep its focus.
 function plainBar() {
   $('actRow').removeAttribute('data-more');
+  $('actRow').removeAttribute('data-tight');
   $('moreBtn').style.position = 'absolute';
 }
 const answerEnd = (el) =>
   Math.max(...[...el.children].map((part) => part.getBoundingClientRect().bottom));
 
+function coveredAnswers() {
+  const top = $('actRow').getBoundingClientRect().top;
+  return [...document.querySelectorAll('#qoptions .answer')].filter(
+    (el) => answerEnd(el) > top + 1
+  );
+}
+
 function updateMore() {
   if (!$('actRow').getClientRects().length) return;
   plainBar();
-  const top = $('actRow').getBoundingClientRect().top;
   const before = hiddenAnswers;
-  hiddenAnswers = [...document.querySelectorAll('#qoptions .answer')].filter(
-    (el) => answerEnd(el) > top + 1
-  );
+  hiddenAnswers = coveredAnswers();
+  if (hiddenAnswers.length && !$('warn').hidden) {
+    $('actRow').setAttribute('data-tight', '');
+    hiddenAnswers = coveredAnswers();
+  }
   if (!hiddenAnswers.length && scrollY > 0) moreSeen = true;
   const on = hiddenAnswers.length > 0 && !moreSeen;
   const hadFocus = document.activeElement === $('moreBtn');
