@@ -69,6 +69,29 @@ This system covers the player screen (`public/play.css`), and on top of it the b
 - Flat and outlined, with no shadows for depth.
 - Every state has a shape and words as well as a colour.
 
+## Looks
+
+The host picks how the players' pages and the big screen look: **Maths primer** (the default, and what this document describes), **Road sign** or **Plain**. The host panel, the join form and every other page are always Maths primer.
+
+A look is one block of values in `public/play.css` (`[data-look='road-sign']`), and `public/look.js` puts its name on the page once its font is there. It may change colours, lettering, borders and team patterns. It never changes the layout, the wording or what anything does. Its own rules are only the thin border of Road sign and the white card of Plain, and neither takes any room.
+
+| | Maths primer | Road sign | Plain |
+|---|---|---|---|
+| Page | pale green | deep green (#14472f), thin white border | pale grey-blue (#edf0f7), white card |
+| Lettering | Andika | Overpass, answers in bold | Inter |
+| Letters | circles | yellow squares, dark once revealed | circles |
+| Selected | dark inner outline, filled letter | yellow, dark outline and letter square | pale blue, blue outline, filled letter |
+| Locked | dark green | near-black, yellow outline | dark blue |
+| Main button | dark green | yellow (#ffd02e) | blue (#2a4fd6) |
+| Team A | blue, white dots | sky blue (#7cc7ff), dark dots | plum (#9c2a86), white dots |
+| Team B | orange, dark stripes | orange (#ff9340), dark stripes | amber (#f2a51f), dark stripes |
+
+- In every look: two overlapping circles, a padlock when locked, a double border and a tick for correct, a dashed red border and a cross for wrong.
+- **Yellow in Road sign** means "selected" or "press here". Nothing on a revealed answer is yellow.
+- **The scrollbar** has a track of its own colour. In Road sign it is near-black, darker than the page.
+- White panels carry their own ink: inside them `--ink` is `--on-paper`, so text and borders follow. Use `--page-ink` only for what is straight on the page.
+- A new look needs a name in `src/validation.js`, a block of values, a font in `public/look.js`, a choice in the host panel, and the same tests as the others (`test/look-*.test.js`).
+
 ## Colors
 
 A pale green page with dark green ink, and two bright colours reserved for the teams.
@@ -87,7 +110,7 @@ A pale green page with dark green ink, and two bright colours reserved for the t
 - **Error Red** (#a3261b) on **Error Tint** (#fbe9e6): wrong answers and errors.
 
 ### Named Rules
-**The Team Colours Rule.** Blue and orange mean Team A and Team B. Never use them for buttons, links, selection or results.
+**The Team Colours Rule.** Each look has two team colours, and they mean Team A and Team B only. Never use them for buttons, links, selection or results. Team A always has dots and Team B always has stripes.
 
 **The Never Colour Alone Rule.** Hide the colour and every state must still be readable from its border, mark and words.
 
@@ -95,7 +118,7 @@ A pale green page with dark green ink, and two bright colours reserved for the t
 
 ## Typography
 
-**Display and Body Font:** Andika, self-hosted in `public/fonts` and preloaded. Until it arrives, "Andika Fallback" stands in: Arial scaled to the same widths and heights, so text does not jump. It was drawn for people learning to read, so similar letters stay distinct.
+**Display and Body Font:** Andika, self-hosted in `public/fonts` and preloaded. Until it arrives, "Andika Fallback" stands in: Arial scaled to the same widths and heights, so text does not jump. The other looks have their own font and stand-in, downloaded only when that look is used. Andika was drawn for people learning to read, so similar letters stay distinct.
 
 ### Hierarchy
 

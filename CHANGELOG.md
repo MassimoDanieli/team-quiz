@@ -3,6 +3,26 @@
 Newest first. Dates are from git. Versions before 1.5.0 are not in git: those entries come
 from an older version of the technical overview.
 
+## 1.16.0 (2026-12-24)
+
+### Added
+
+- Looks. The host picks one in Match settings, with a small preview of each: **Maths primer**
+  (as before, and the default), **Road sign** (a deep green page with a thin white border,
+  bold white lettering and yellow for "selected" and the main button) or **Plain** (a white
+  card on pale grey-blue, blue buttons and plain modern lettering).
+- The look can be changed before the match and between questions, never while a question is
+  open. The players' pages and the big screen follow at once, late joiners get it too, and it
+  stays for the next match in the same game. The host panel, the join form and all other
+  pages stay in Maths primer.
+- Layout and behaviour are the same in every look, and every question fits in every look.
+  Teams keep their patterns, dots and stripes, everywhere.
+
+### Changed
+
+- GitHub's checks run the tests in more parallel jobs. They run once for a pull request, and
+  again when it reaches `main`, instead of twice at the same time.
+
 ## 1.15.1 (2026-12-23)
 
 ### Fixed
