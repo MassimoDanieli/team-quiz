@@ -25,8 +25,14 @@ async function putOn({ run }, look) {
   assert.deepStrictEqual(got, { primer: true, look, font: FONTS[look], loaded: 2 });
 }
 
-function inLook(look) {
-  const { openAt } = questions;
+// The slowest file is in two parts, each with every second question: [0, 2] and [1, 2].
+function inLook(look, [part, parts] = [0, 1]) {
+  const { openAt, sets } = questions;
+  questions.sets = sets.map((set) => ({
+    ...set,
+    questions: set.questions.filter((q, i) => i % parts === part)
+  }));
+  questions.total = questions.sets.reduce((sum, set) => sum + set.questions.length, 0);
   questions.openAt = async (browser, ...where) => {
     await openAt(browser, ...where);
     await putOn(browser, look);
